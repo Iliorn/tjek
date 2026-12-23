@@ -121,6 +121,9 @@ one with no chat ID to go by) is given a name for the call, `agent-7f3a`,
 and told to pass it back with `--as`; a person at a terminal claims under
 their own name. `--as NAME`, or `TJEK_AUTHOR`, picks a name outright.
 
+- **Titles stay short.** An agent that adds or renames a task with a title
+  over 80 characters is told on stderr, since lists cut it off; the details
+  belong in the note.
 - **An add can be run again.** `tjek add "title" --request-id=ID` with an
   ID the agent makes up per task answers a second run with the task the
   first made, so a retry after a timeout adds no duplicate. IDs are

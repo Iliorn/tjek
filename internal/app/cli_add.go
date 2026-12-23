@@ -330,6 +330,7 @@ func cliAdd(args []string) int {
 	}
 	// Record the newest task so the next add can chain onto it via ^.
 	saveLastAddedID(created[len(created)-1].ID)
+	warnLongTitles("add", todoPtrs(created))
 	if batch {
 		return emitAddResultsBatch(created, *asJSON, *quietID)
 	}
@@ -455,5 +456,6 @@ func cliSubtask(args []string) int {
 	for _, s := range subs {
 		fmt.Printf("subtask of %s: %s  %s\n", parent.ID[:8], s.ID[:8], s.Title)
 	}
+	warnLongTitles("subtask", subs)
 	return 0
 }

@@ -16,11 +16,13 @@ belongs in the commit message, where it is kept next to the code it explains.
 ### Added
 
 - `m` on the Tasks tab shows only what needs you: tasks tagged `#me`, which `claim --next` skips.
+- A coding agent giving a task a title over 80 characters is told to move the details to the note.
 - Filters take the word `mine` for the same tasks, in the app and in `--where`.
 
 ### Changed
 
 - Momentum and the sequence hit rate count your own work, no longer what a coding agent did.
+- `tjek help agents` asks for short titles, a priority, and `#me` on what only you can do.
 - Stats projects when the backlog clears from the last 30 days' net pace, and says when it won't.
 
 ### Security

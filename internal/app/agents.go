@@ -4,8 +4,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/Iliorn/tjek/todo"
 )
 
 // agents.go tells which coding agent, if any, runs a command, so what it does
@@ -80,6 +84,32 @@ func agentKind(v string) string {
 func shortHash(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:2])
+}
+
+// agentTitleMax is how long a title an agent gives may be before it is told:
+// about what the Tasks list shows on a laptop, beside its other columns.
+const agentTitleMax = 80
+
+// warnLongTitles tells an agent which of the tasks it just named have a title
+// the lists cut off. An agent never sees them cut, and tends to put the whole
+// task in the title; a person sees it on the next look. It warns rather than
+// refuses, since the task is worth more than its title, and on stderr, so
+// --json on stdout stays as it is.
+func warnLongTitles(verb string, tasks []*todo.Todo) {
+	if n, _ := agentName(); n == "" {
+		return
+	}
+	var long []string
+	for _, t := range tasks {
+		if n := utf8.RuneCountInString(t.Title); n > agentTitleMax {
+			long = append(long, fmt.Sprintf("%s (%d)", shortID(t.ID), n))
+		}
+	}
+	if len(long) == 0 {
+		return
+	}
+	fmt.Fprintf(os.Stderr, "tjek %s: warning: title over %d characters, which lists cut off: %s. Shorten it and move the details to the note: tjek edit <id> --title \"...\" --append-note \"...\"\n",
+		verb, agentTitleMax, strings.Join(long, ", "))
 }
 
 func randomHex() string {

@@ -605,6 +605,8 @@ func agentHelpBlocks() []helpBlock {
 		{"", []helpRow{
 			{"", "- Your claims and edits carry the name " + name + ", from your chat; nothing to set up. A claim lasts 30m (--ttl=2h for longer). Any change you make to the task renews it, as does claiming it again."},
 			{"", "- Name tasks by ID or its first 8 characters: any other word is matched against the titles."},
+			{"", "- Keep a title under 80 characters, or lists cut it off, and put the details in --note. Set --p=h for what must be done soon and --p=l for what can wait: tasks that are all medium cannot be ranked."},
+			{"", "- What only the person can do (a decision, a password, something away from the computer) gets --tag=me and a comment saying what you need. claim --next passes it over."},
 			{"", "- Exit codes: 0 ok, 1 error, 2 usage or an ambiguous ref, 3 not claimed (someone else holds it, or none is free)."},
 			{"", `- With --json a failure prints {"error": ..., "exit_code": N} on stdout. JSON comes on one line when an agent runs tjek.`},
 			{"", "- --read-only (or TJEK_READ_ONLY=1) refuses every command that would change anything."},

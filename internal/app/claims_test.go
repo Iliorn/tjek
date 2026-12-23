@@ -599,3 +599,50 @@ func TestAppShowsClaims(t *testing.T) {
 		t.Errorf("an expired claim is still shown:\n%s", view)
 	}
 }
+
+// An agent is told, on stderr, of each task it gives a title the lists cut
+// off; a person is not, nor is an agent editing something else on that task.
+func TestAgentIsToldOfALongTitle(t *testing.T) {
+	setTestHome(t, t.TempDir())
+	fits := strings.Repeat("å", agentTitleMax) // counted in characters, not bytes
+	long := fits + "å"
+	run := func(args ...string) (stdout, stderr string) {
+		t.Helper()
+		freshProcess()
+		code, out, errOut := cli(t, false, args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d, %q", args, code, errOut)
+		}
+		return out, errOut
+	}
+	const warning = "title over 80 characters"
+
+	if _, errOut := run("add", long, "--project=person"); strings.Contains(errOut, warning) {
+		t.Errorf("a person is warned: %q", errOut)
+	}
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+	if _, errOut := run("add", fits); strings.Contains(errOut, warning) {
+		t.Errorf("a title of %d is warned about: %q", agentTitleMax, errOut)
+	}
+	out, errOut := run("add", long, "--json")
+	var added todo.Todo
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatalf("add --json: %v in %q", err, out)
+	}
+	if !strings.Contains(errOut, warning) || !strings.Contains(errOut, shortID(added.ID)+" (81)") {
+		t.Errorf("add says %q", errOut)
+	}
+	if _, errOut := run("subtask", shortID(added.ID), long); !strings.Contains(errOut, "tjek subtask: warning: "+warning) {
+		t.Errorf("subtask says %q", errOut)
+	}
+	if _, errOut := run("edit", shortID(added.ID), "--p=h"); strings.Contains(errOut, warning) {
+		t.Errorf("an edit that leaves the title is warned: %q", errOut)
+	}
+	if _, errOut := run("edit", shortID(added.ID), "--title="+long+"!"); !strings.Contains(errOut, "tjek edit: warning: "+warning) {
+		t.Errorf("edit --title says %q", errOut)
+	}
+	if _, errOut := run("edit", shortID(added.ID), "--title=Short"); strings.Contains(errOut, warning) {
+		t.Errorf("a short title is warned about: %q", errOut)
+	}
+}

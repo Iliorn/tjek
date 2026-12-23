@@ -140,6 +140,9 @@ func cliEdit(args []string) int {
 	for _, t := range edited {
 		fmt.Printf("edited  %s  %s\n", t.ID[:8], t.Title)
 	}
+	if *title != "" {
+		warnLongTitles("edit", edited)
+	}
 	// Propagation and ancestor bumps are side-effects of the edit, not its
 	// result — stderr keeps scripting on stdout clean.
 	for _, child := range allPropagated {
