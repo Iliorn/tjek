@@ -94,13 +94,24 @@ func checkInvariants(t *testing.T, m model, trail string) {
 	}
 
 	// What was measured of a group's list still holds: a memo that outlived an
-	// edit would clip a title, or size a column for a value that is gone.
+	// edit would clip a title, or size a column for a value that is gone. The
+	// extra columns are compared at the width they draw: a running timer's
+	// Time moves with the clock, inside the width that column always has.
+	drawn := func(g *groupMeasure) groupMeasure {
+		out := *g
+		out.extraMax = make(map[string]int)
+		for i := range extraColumns {
+			x := &extraColumns[i]
+			out.extraMax[x.key] = max(g.extraMax[x.key], x.w)
+		}
+		return out
+	}
 	if !m.cache.dirty {
 		for name, list := range m.cache.groupLists {
 			if len(list) == 0 {
 				continue
 			}
-			if got, want := m.measureGroup(list), m.measureGroupNow(list); !reflect.DeepEqual(got, want) {
+			if got, want := drawn(m.measureGroup(list)), drawn(m.measureGroupNow(list)); !reflect.DeepEqual(got, want) {
 				t.Fatalf("%s: the measurements of %s are stale:\n got %+v\nwant %+v", trail, name, got, want)
 			}
 		}
