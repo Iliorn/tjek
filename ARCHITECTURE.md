@@ -862,6 +862,12 @@ The kanban tab (tab 5). Its configuration is a `boardConfig` on the model.
   title text and badges (`!`, `↥`, `↧`, `↻`, `(1/2)`); `fitTaskRowLabel` clips
   only the text. `refreshTaskColMetrics` sizes the column from the same
   function, so a new badge is one edit.
+- **The selected title is shown whole.** What the row cannot hold goes on in
+  up to `titleUnfoldMax` lines under it (`unfold.go`), so a task list's rows
+  are not all one line: the renderers and `clampTaskListOffset` both take the
+  extra lines off the window (`selectedUnfold`), and a group's pane does its
+  own (`groupPane`). A pane's wished-for height leaves them out
+  (`measuringPane`), or the split above it would move with the cursor.
 - **Columns are a setting.** `listColumns` (settings `columns`, the Settings
   page Columns) switches the optional columns, and `taskListColsShown` leaves
   out the ones switched off, so every list that sizes through it follows.

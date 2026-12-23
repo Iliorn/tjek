@@ -89,6 +89,8 @@ type cacheState struct {
 	activeColContentMax int
 	activeColTagsMax    int
 	activeColHasDue     bool           // true when at least one visible active task has a due date
+	activeDueW          int            // widest due value as of activeDueDay (activeDueMax)
+	activeDueDay        calDay         // zero when activeDueW is not measured
 	activeColProjectMax int            // widest project name rune count in the active list (0 = none)
 	activeColExtraMax   map[string]int // widest value of each shown extra column
 }
@@ -339,7 +341,18 @@ func (m *model) refreshTaskColMetrics() {
 	m.cache.activeColHasDue = hasDue
 	m.cache.activeColProjectMax = projectMax
 	m.cache.activeColExtraMax = extraMax
+	m.cache.activeDueDay = calDay{}
 	m.cache.groupMeasures = nil
+}
+
+// activeDueMax is dueColMax of the active list, remembered until the list
+// changes or the day does: both the frame and the scroll clamp size the
+// columns, more than once per key.
+func (m *model) activeDueMax() int {
+	if today := dayKey(m.frameTime); m.cache.activeDueDay != today {
+		m.cache.activeDueDay, m.cache.activeDueW = today, dueColMax(m.cache.active, m.frameTime)
+	}
+	return m.cache.activeDueW
 }
 
 // rankedScore is the score shown beside a task's position: its own, lifted by

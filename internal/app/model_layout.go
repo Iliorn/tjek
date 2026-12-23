@@ -200,8 +200,8 @@ func (m *model) clampDetailScroll() {
 
 // clampListOffsetVisible keeps listOffset so `cursor` stays within the next
 // `visible` rows: the rows the list's renderer draws, which each caller in
-// clampCursors passes (taskListRows, tagListVisibleRows,
-// projectListVisibleRows).
+// clampCursors passes (tagListVisibleRows, projectListVisibleRows). A task
+// list's rows are not all one line; clampTaskListOffset is its clamp.
 func (m *model) clampListOffsetVisible(cursor, listLen, visible int) {
 	if visible < 1 {
 		visible = 1
@@ -421,6 +421,9 @@ func (m model) stackedTaskDetailLines() int {
 	} else {
 		rows = m.currentTaskListLen()
 	}
+	// The selection does not move while the detail is open, so the split can
+	// make room for the whole of its title.
+	rows += m.selectedUnfold(titleUnfoldMax)
 	chrome := detailBorderLines + detailSectionBarLines
 	listOuter := splitStack(area, rows+taskListChromeLines, m.detailContentHeight()+chrome)
 	return max(area-listOuter, minDetailHeight+chrome)
@@ -478,7 +481,9 @@ func (m model) stackArea() int {
 // drawn are the rows the cursor is kept inside.
 func (m model) tagStackRows() (listRows, paneLines int) {
 	area := m.stackArea()
-	paneNeed := len(m.tagPaneLines(area)) + detailBorderLines
+	mm := m
+	mm.measuringPane = true
+	paneNeed := len(mm.tagPaneLines(area)) + detailBorderLines
 	listOuter := splitStack(area, len(m.getFilteredTagsForTab())+1+detailBorderLines, paneNeed)
 	return max(panelContentHeight(listOuter)-1, 1), max(area-listOuter-detailBorderLines, minDetailHeight)
 }
@@ -507,7 +512,9 @@ func (m model) projectListVisibleRows() int {
 // projectListOuter is the project list panel's outer height within listH.
 func (m model) projectListOuter(listH int) int {
 	projects := m.allProjectsForList()
-	pane, _ := m.projectPane(projects, listH)
+	mm := m
+	mm.measuringPane = true
+	pane, _ := mm.projectPane(projects, listH)
 	paneNeed := len(pane) + detailBorderLines
 	return splitStack(listH, len(projects)+1+detailBorderLines, paneNeed)
 }

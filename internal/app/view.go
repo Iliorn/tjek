@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1034,20 +1035,21 @@ func (m model) buildDetailContent() string {
 }
 
 // drillListLines is the tag's or project's task list the cursor is walking,
-// drawn as a list panel of visible rows (see drillDetailOpen).
-func (m model) drillListLines(visible int) []string {
+// drawn as a list panel of visible rows, under of them the selected title's
+// extra lines (see drillDetailOpen).
+func (m model) drillListLines(visible, under int) []string {
 	tasks, _ := m.drillTaskList()
 	var sum *groupSummary
 	if m.tab == tabTags {
 		if tags := m.getFilteredTagsForTab(); m.tagTabCursor < len(tags) {
 			sum = m.cache.tagGroups[tags[m.tagTabCursor]]
 		}
-		return m.renderDrillTaskList(tasks, sum, true, visible)
+		return m.renderDrillTaskList(tasks, sum, true, visible, under)
 	}
 	if projects := m.allProjectsForList(); m.projectCursor < len(projects) {
 		sum = m.cache.projectGroups[projects[m.projectCursor]]
 	}
-	return m.renderDrillTaskList(tasks, sum, false, visible)
+	return m.renderDrillTaskList(tasks, sum, false, visible, under)
 }
 
 // drillListTitle names the drill list's panel after its group.
@@ -1078,7 +1080,8 @@ func (m model) buildListContent(w, outerH int) string {
 		// Detail at the bottom: the group's list is the list panel, and View
 		// stacks the detail under it as on the Tasks tab.
 		innerH := max(panelContentHeight(outerH), 0)
-		lines := m.drillListLines(m.drillTaskVisibleRows())
+		rows := m.drillTaskVisibleRows()
+		lines := m.drillListLines(rows, m.selectedUnfold(titleUnfoldCap(rows)))
 		for len(lines) < innerH {
 			lines = append(lines, "")
 		}
@@ -1168,19 +1171,15 @@ func (m model) statsMaxScroll() int {
 // share, so the existing width math (list columns, tag fitting, the no-wrap
 // contract, the detail's own two-column threshold) applies per column
 // unchanged. The focused pane carries the accent border.
+// sideColumns splits w between the list and the detail beside it.
+func sideColumns(w int) (listW, detailW int) {
+	detailW = clamp(w*sideDetailColPct/100, sideDetailColMin, sideDetailColMax)
+	return max(w-detailW-4, minInnerWidth), detailW
+}
+
 func (m model) buildSideBySide(w, outerH int) string {
 	innerH := panelContentHeight(outerH)
-	detailW := w * sideDetailColPct / 100
-	if detailW < sideDetailColMin {
-		detailW = sideDetailColMin
-	}
-	if detailW > sideDetailColMax {
-		detailW = sideDetailColMax
-	}
-	listW := w - detailW - 4
-	if listW < minInnerWidth {
-		listW = minInnerWidth
-	}
+	listW, detailW := sideColumns(w)
 
 	lm := m
 	lm.termWidth = listW + 6 // View hands buildListContent w = termWidth-6
@@ -1195,7 +1194,9 @@ func (m model) buildSideBySide(w, outerH int) string {
 	if m.drillDetailOpen() {
 		// The copy's pane is the list's, so it no longer counts as open; ask
 		// the real model and render the drill list through the narrowed copy.
-		listLines, listTitle = lm.drillListLines(m.drillTaskVisibleRows()), m.drillListTitle()
+		rows := m.drillTaskVisibleRows()
+		listLines = lm.drillListLines(rows, m.selectedUnfold(titleUnfoldCap(rows)))
+		listTitle = m.drillListTitle()
 	}
 
 	dm := m
@@ -1324,8 +1325,8 @@ func (m model) projectPane(projects []string, maxLines int) (lines []string, tit
 	if m.projectTaskMode {
 		sel = m.cursor
 	}
-	lines = m.groupPane(m.cache.projectGroups[project], tasks, sel, nil, maxLines, func(start, shown int) []string {
-		return m.projectPaneRows(tasks, start, shown, sel)
+	lines = m.groupPane(m.cache.projectGroups[project], tasks, sel, nil, maxLines, func(start, shown, unfold int) []string {
+		return m.projectPaneRows(tasks, start, shown, sel, unfold)
 	})
 	end := len(lines)
 	for end > 0 && strings.TrimSpace(lines[end-1]) == "" {
@@ -1339,10 +1340,10 @@ func (m model) projectPane(projects []string, maxLines int) (lines []string, tit
 // pane is wide enough for both. The timeline is bars only, row for row with the list,
 // so the list's titles and due dates are its labels and the selected row's
 // guide carries the eye across the gap.
-func (m model) projectPaneRows(tasks []todo.Todo, start, shown, sel int) []string {
+func (m model) projectPaneRows(tasks []todo.Todo, start, shown, sel, unfold int) []string {
 	w := m.termWidth - 8
 	if w < projStripMinWidth || !hasTimeline(tasks) {
-		return m.renderGroupTaskRows(tasks, start, shown, sel, false)
+		return m.renderGroupTaskRows(tasks, start, shown, sel, unfold, false)
 	}
 	stripW := min(max(w*sideDetailColPct/100, sideDetailColMin), sideDetailColMax)
 	listW := w - stripW - projStripGap
@@ -1356,10 +1357,14 @@ func (m model) projectPaneRows(tasks []todo.Todo, start, shown, sel int) []strin
 	if beside, _ := lm.groupTaskCols(tasks, false, sel); beside.showLast != full.showLast ||
 		beside.showDue != full.showDue || beside.showSize != full.showSize ||
 		beside.showTags != full.showTags || len(shownExtras(beside)) != len(shownExtras(full)) {
-		return m.renderGroupTaskRows(tasks, start, shown, sel, false)
+		return m.renderGroupTaskRows(tasks, start, shown, sel, unfold, false)
 	}
-	left := lm.renderGroupTaskRows(tasks, start, shown, sel, false)
+	left := lm.renderGroupTaskRows(tasks, start, shown, sel, unfold, false)
 	right := m.renderGanttStrip(tasks, stripW, start, shown, sel)
+	// The selected title's extra lines have no bar beside them.
+	if under := len(left) - len(right); under > 0 && sel >= start {
+		right = slices.Insert(right, sel-start+2, make([]string, under)...)
+	}
 	sep := ruleStyle.Render(" │ ")
 	out := make([]string, max(len(left), len(right)))
 	for i := range out {
@@ -2284,16 +2289,17 @@ func (m model) cooccurringTagsLine(tag string, tasks []todo.Todo, availW int) st
 // tasks in the order enter walks them, windowed to maxLines around sel (-1
 // when nothing is selected), and the done tasks' fold line.
 func (m model) groupPaneLines(s *groupSummary, tasks []todo.Todo, sel int, extra []string, maxLines int, showProject bool) []string {
-	return m.groupPane(s, tasks, sel, extra, maxLines, func(start, shown int) []string {
-		return m.renderGroupTaskRows(tasks, start, shown, sel, showProject)
+	return m.groupPane(s, tasks, sel, extra, maxLines, func(start, shown, unfold int) []string {
+		return m.renderGroupTaskRows(tasks, start, shown, sel, unfold, showProject)
 	})
 }
 
 // groupPane lays out the pane under a Tags or Projects list: the group's
 // summary, then its task list windowed around sel, drawn by rows — the column
 // header and tasks[start:start+shown] — so a tab can draw more beside each row
-// (the Projects timeline) and still be windowed and sized the same way.
-func (m model) groupPane(s *groupSummary, tasks []todo.Todo, sel int, extra []string, maxLines int, rows func(start, shown int) []string) []string {
+// (the Projects timeline) and still be windowed and sized the same way. rows
+// gives the selected title up to unfold lines under its row, on top of shown.
+func (m model) groupPane(s *groupSummary, tasks []todo.Todo, sel int, extra []string, maxLines int, rows func(start, shown, unfold int) []string) []string {
 	lines := append(m.groupPaneHead(s, m.termWidth-8), extra...)
 	lines = append(lines, "")
 	fold := m.groupFoldNote(s)
@@ -2323,6 +2329,11 @@ func (m model) groupPane(s *groupSummary, tasks []todo.Todo, sel int, extra []st
 	if fold != "" && len(tasks) < budget {
 		budget-- // room for the fold line under a list that fits
 	}
+	unfold := 0
+	if sel >= 0 && sel < len(tasks) && !m.measuringPane {
+		unfold = titleUnfoldCap(budget)
+		budget -= max(len(rows(sel, 1, unfold))-2, 0) // -2: the header and the row
+	}
 	start, shown := 0, min(len(tasks), budget)
 	more := 0
 	if len(tasks) > budget {
@@ -2333,7 +2344,7 @@ func (m model) groupPane(s *groupSummary, tasks []todo.Todo, sel int, extra []st
 		start = max(min(start, len(tasks)-shown), 0)
 		more = len(tasks) - start - shown
 	}
-	lines = append(lines, rows(start, shown)...)
+	lines = append(lines, rows(start, shown, unfold)...)
 	switch {
 	case more > 0 && len(lines) < maxLines:
 		lines = append(lines, dimStyle.Render(fmt.Sprintf(tr("  … and %d more"), more)))

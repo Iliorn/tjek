@@ -19,10 +19,15 @@ import (
 
 // scrollTasks is a set long enough to scroll at any window size, spread over
 // many tags and projects plus one tag and one project that hold a lot of it.
+// Every fourth title is long enough to go on under its row when selected.
 func scrollTasks(n int) []todo.Todo {
 	var tasks []todo.Todo
 	for i := range n {
-		td := todo.New(fmt.Sprintf("Row%02d", i))
+		title := fmt.Sprintf("Row%02d", i)
+		if i%4 == 0 {
+			title += strings.Repeat(" long title", 3+i%9)
+		}
+		td := todo.New(title)
 		td.AddTag(fmt.Sprintf("tg%02d", i))
 		td.AddTag("all")
 		td.Project = fmt.Sprintf("pj%02d", i)
@@ -35,10 +40,15 @@ func scrollTasks(n int) []todo.Todo {
 }
 
 // selectedTaskShown reports whether the cursor's task row is in the frame. A
-// task row reads "] Title", or "] ⧗ Title" while its timer runs.
+// task row reads "] Title", or "] ⧗ Title" while its timer runs; the first
+// word names the task, and the rest of the title can be on the lines below.
 func selectedTaskShown(m model, out string) bool {
 	cur := m.currentTodo()
-	return cur == nil || strings.Contains(out, "] "+cur.Title) || strings.Contains(out, "] ⧗ "+cur.Title)
+	if cur == nil {
+		return true
+	}
+	name, _, _ := strings.Cut(cur.Title, " ")
+	return strings.Contains(out, "] "+name) || strings.Contains(out, "] ⧗ "+name)
 }
 
 func TestSelectedRowStaysOnScreen(t *testing.T) {

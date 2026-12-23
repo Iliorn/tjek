@@ -191,12 +191,14 @@ func runeLen(s string) int { return len([]rune(s)) }
 // same wherever you meet it. An open subtask listed under its open parent is
 // drawn as the Tasks tab draws an unfolded one. sel is the drill cursor, or -1
 // when the list is only a preview. The Project column is left out where every
-// row would repeat the same name.
-func (m model) renderGroupTaskRows(tasks []todo.Todo, from, count, sel int, showProject bool) []string {
+// row would repeat the same name. The selected title goes on for at most unfold
+// lines under its row, which come on top of count.
+func (m model) renderGroupTaskRows(tasks []todo.Todo, from, count, sel, unfold int, showProject bool) []string {
 	b := getBuilder()
 	defer putBuilder(b)
 
 	cols, nested := m.groupTaskCols(tasks, showProject, sel)
+	cols.unfold = unfold
 	pos := ""
 	if sel >= 0 {
 		pos = listPosLabel(sel, len(tasks))
@@ -847,6 +849,14 @@ func formatDaysCompact(d time.Duration) string {
 
 // ── Task lists ────────────────────────────────────────────────────────────────
 
+// activeCols is the Tasks list's columns at the model's width. The widths
+// (widest row content + widest tag cell) are derived from the active set and
+// cached by refreshTaskColMetrics, so the frame doesn't rescan every task —
+// see cache.go.
+func (m *model) activeCols() listCols {
+	return taskListColsShown(m.termWidth, false, m.cache.activeColContentMax, m.cache.activeColTagsMax, m.cache.activeColHasDue, m.activeDueMax(), m.cache.activeColProjectMax, m.columns, m.cache.activeColExtraMax)
+}
+
 func (m model) renderTaskList() string {
 	active := m.activeTodos()
 	if len(active) == 0 {
@@ -873,10 +883,7 @@ func (m model) renderTaskList() string {
 
 	overdueSet := m.cache.overdueSet
 
-	// Column widths (widest row content + widest tag cell) are derived from the
-	// active set and cached by refreshTaskColMetrics, so the frame doesn't
-	// rescan every task — see cache.go.
-	cols := taskListColsShown(m.termWidth, false, m.cache.activeColContentMax, m.cache.activeColTagsMax, m.cache.activeColHasDue, dueColMax(m.cache.active, m.frameTime), m.cache.activeColProjectMax, m.columns, m.cache.activeColExtraMax)
+	cols := m.activeCols()
 	total := m.visibleActiveLen()
 	// Cursor/total and sort status are shown in the Overview border title.
 	renderListHeader(b, m.termWidth, false, cols, "")
@@ -886,10 +893,10 @@ func (m model) renderTaskList() string {
 	if startIdx > total {
 		startIdx = 0
 	}
-	endIdx := startIdx + maxVisible
-	if endIdx > total {
-		endIdx = total
-	}
+	cols.unfold = titleUnfoldCap(maxVisible)
+	// The selected title's extra lines come out of the rows below it.
+	under := m.selectedUnfold(cols.unfold)
+	endIdx := min(startIdx+maxVisible-under, total)
 	// Materialize only the rows we draw, not the whole flattened list.
 	window := m.visibleActiveWindow(startIdx, endIdx)
 
@@ -909,9 +916,13 @@ func (m model) renderTaskList() string {
 		}
 		b.WriteString(m.renderSubtaskLine(t, subIdx, len(siblings), cols, i, m.cursor, true))
 	}
-	free := maxVisible - (endIdx - startIdx)
-	free -= m.renderWaitingBlock(b, free)
-	m.renderClosedTodayBlock(b, free)
+	// Only under a list that fits: the lines a scrolled one can leave blank
+	// (clampTaskListOffset) come and go with the cursor.
+	if startIdx == 0 {
+		free := maxVisible - (endIdx - startIdx) - under
+		free -= m.renderWaitingBlock(b, free)
+		m.renderClosedTodayBlock(b, free)
+	}
 	return b.String()
 }
 
@@ -990,18 +1001,8 @@ func (m model) renderClosedTodayBlock(b *strings.Builder, free int) {
 	}
 }
 
-func (m model) renderHistoryList() string {
-	completed := m.completedTodos()
-	if len(completed) == 0 {
-		if m.searchQuery != "" {
-			return normalStyle.Render(tr("  No completed tasks match the filter."))
-		}
-		return normalStyle.Render(tr("  No completed tasks yet."))
-	}
-
-	b := getBuilder()
-	defer putBuilder(b)
-
+// historyCols is the history list's columns at the model's width.
+func (m *model) historyCols(completed []todo.Todo) listCols {
 	contentMax := 0
 	tagsMax := 0
 	hasDue := false
@@ -1017,16 +1018,29 @@ func (m model) renderHistoryList() string {
 		}
 	}
 	// dueMax (0) is ignored for history — it forces its fixed 12-wide date column.
-	cols := taskListColsShown(m.termWidth, true, contentMax, tagsMax, hasDue, 0, 0, m.columns, nil)
+	return taskListColsShown(m.termWidth, true, contentMax, tagsMax, hasDue, 0, 0, m.columns, nil)
+}
+
+func (m model) renderHistoryList() string {
+	completed := m.completedTodos()
+	if len(completed) == 0 {
+		if m.searchQuery != "" {
+			return normalStyle.Render(tr("  No completed tasks match the filter."))
+		}
+		return normalStyle.Render(tr("  No completed tasks yet."))
+	}
+
+	b := getBuilder()
+	defer putBuilder(b)
+
+	cols := m.historyCols(completed)
 	// Cursor/total and sort status are shown in the History border title.
 	renderListHeader(b, m.termWidth, true, cols, "")
 
 	maxVisible := m.taskListRows()
 	startIdx := m.listOffset
-	endIdx := startIdx + maxVisible
-	if endIdx > len(completed) {
-		endIdx = len(completed)
-	}
+	cols.unfold = titleUnfoldCap(maxVisible)
+	endIdx := min(startIdx+maxVisible-m.selectedUnfold(cols.unfold), len(completed))
 	if startIdx > len(completed) {
 		startIdx = 0
 	}
@@ -1038,8 +1052,10 @@ func (m model) renderHistoryList() string {
 }
 
 func (m model) renderHistoryLine(t todo.Todo, index, cursor int, active bool, cols listCols) string {
-	titleW := cols.titleW
 	selected := index == cursor && active
+	if !selected {
+		cols.unfold = 0
+	}
 	dueVal := ""
 	if !t.DueDate.IsZero() {
 		dueVal = t.DueDate.Format("02-01-06")
@@ -1048,7 +1064,8 @@ func (m model) renderHistoryLine(t todo.Todo, index, cursor int, active bool, co
 	if !t.CompletedAt.IsZero() {
 		completedVal = t.CompletedAt.Format("02-01-06")
 	}
-	titleCol := padRight(truncate(t.Title, titleW-listColGap), titleW)
+	label, rest := m.historyRowTitle(&t, cols)
+	titleCol := padRight(label, cols.titleW)
 	// History rows get the same two-tone treatment as the active list: the
 	// title at full strength, the dates dim. A completed task is a record, and
 	// the record's subject is its title, not the day it closed.
@@ -1075,7 +1092,8 @@ func (m model) renderHistoryLine(t todo.Todo, index, cursor int, active bool, co
 	}
 	line := r.String()
 	if selected {
-		return line + tagsStr + selectedRowTail(fastSelectedRow, r.w+tagsDrawnW, contentW) + "\n"
+		return line + tagsStr + selectedRowTail(fastSelectedRow, r.w+tagsDrawnW, contentW) + "\n" +
+			m.unfoldedLines(rest, historyTitleLeadW)
 	}
 	return line + tagsStr + "\n"
 }
@@ -1093,23 +1111,12 @@ func (m *model) renderSubtaskLine(sub *todo.Todo, subIndex, subTotal int, cols l
 	if subIndex == subTotal-1 {
 		connector = "└"
 	}
-	// A subtask row draws none of the list's other columns, so its title
-	// runs on to the pane's edge rather than stopping at the title column.
-	titleW := m.termWidth - 8 - runeLen(cursorGap) - subtaskRowLeadW
-	mark := ""
-	if sub.IsTimerRunning() {
-		mark = "⧗ "
-	}
-	// The row has no tag column to say it, and dim like its siblings it would
-	// not be found among them.
-	needsYou := sub.Status == todo.Pending && sub.Mine()
-	if needsYou {
-		mark += mineMark + " "
-	}
-	titleW = max(titleW-runeLen(mark), cols.titleW-subtaskIndentW, 10)
-	title := mark + truncate(sub.Title, titleW)
-	cursorStr := cursorGap
 	selected := flatIndex == cursor && active
+	if !selected {
+		cols.unfold = 0
+	}
+	title, rest := m.subtaskRowTitle(sub, cols)
+	cursorStr := cursorGap
 	check := "[ ]"
 	if sub.Status == todo.Done {
 		check = "[✓]"
@@ -1120,7 +1127,8 @@ func (m *model) renderSubtaskLine(sub *todo.Todo, subIndex, subTotal int, cols l
 
 	if selected {
 		return fastSelectedRow.render(cursorStr+body) +
-			selectedRowTail(fastSelectedRow, len([]rune(cursorStr+body)), m.termWidth-8) + "\n"
+			selectedRowTail(fastSelectedRow, len([]rune(cursorStr+body)), m.termWidth-8) + "\n" +
+			m.unfoldedLines(rest, runeLen(cursorGap)+subtaskRowLeadW)
 	}
 	if sub.Status == todo.Done {
 		// Keep ✓ in checkDoneStyle so the done marker stays legible
@@ -1129,7 +1137,7 @@ func (m *model) renderSubtaskLine(sub *todo.Todo, subIndex, subTotal int, cols l
 			fastCheckDone.render("✓") +
 			fastDim.render("] "+title) + "\n"
 	}
-	if needsYou {
+	if sub.Mine() {
 		return fastNormal.render(cursorStr+body) + "\n"
 	}
 	return fastDim.render(cursorStr+body) + "\n"
@@ -1303,6 +1311,9 @@ func taskRowPalette(t *todo.Todo, hasOverdueDep, selected bool) rowPalette {
 func (m *model) renderTaskLineWithSet(t *todo.Todo, index, cursor int, active bool, overdueSet map[string]bool, cols listCols) string {
 	titleW := cols.titleW
 	selected := index == cursor && active
+	if !selected {
+		cols.unfold = 0
+	}
 	// The status box holds one fact: where this task stands (statusBox).
 	// Blocked is not in it: the sort puts blocked work at the bottom, and the
 	// ↧ before the title says why it is there.
@@ -1335,10 +1346,7 @@ func (m *model) renderTaskLineWithSet(t *todo.Todo, index, cursor int, active bo
 		dueStyle = pal.alert
 	}
 
-	prefix, text, badges := m.taskRowLabelIn(t, cols.deps)
-	// Reserve one trailing space inside the column so a clipped title never
-	// butts up against the Score column that follows.
-	label := fitTaskRowLabel(prefix, text, badges, titleW-listColGap)
+	label, rest := m.taskRowTitle(t, cols)
 
 	// In a dependency view the rows tied to the selected one carry a mark in
 	// the cell before the box: ↥ on what it waits on, ↧ on what waits on it,
@@ -1398,7 +1406,8 @@ func (m *model) renderTaskLineWithSet(t *todo.Todo, index, cursor int, active bo
 	}
 	line := r.String()
 	if selected {
-		return line + tagsStr + selectedRowTail(pal.status, r.w+tagsDrawnW, contentW) + "\n"
+		return line + tagsStr + selectedRowTail(pal.status, r.w+tagsDrawnW, contentW) + "\n" +
+			m.unfoldedLines(rest, taskTitleLeadW)
 	}
 	return line + tagsStr + "\n"
 }
@@ -1446,8 +1455,9 @@ func (m model) renderProjectListContent(projects []string) string {
 // is shown where the rows can differ in it. visible is drillTaskVisibleRows
 // read on the full model: m.termWidth is already narrowed to the column's
 // share by the caller, and a narrowed copy answers height questions for a
-// layout that is not the one on screen.
-func (m model) renderDrillTaskList(tasks []todo.Todo, s *groupSummary, showProject bool, visible int) []string {
+// layout that is not the one on screen. under, the lines the selected title
+// takes below its row (selectedUnfold), is read there for the same reason.
+func (m model) renderDrillTaskList(tasks []todo.Todo, s *groupSummary, showProject bool, visible, under int) []string {
 	fold := m.groupFoldNote(s)
 	if len(tasks) == 0 {
 		lines := []string{dimStyle.Render(tr("  Nothing open here."))}
@@ -1457,8 +1467,10 @@ func (m model) renderDrillTaskList(tasks []todo.Todo, s *groupSummary, showProje
 		return lines
 	}
 	start := min(m.listOffset, len(tasks))
-	lines := m.renderGroupTaskRows(tasks, start, visible, m.cursor, showProject)
-	if fold != "" && start+visible >= len(tasks) && len(tasks)-start < visible {
+	unfold := titleUnfoldCap(visible)
+	rows := visible - under
+	lines := m.renderGroupTaskRows(tasks, start, rows, m.cursor, unfold, showProject)
+	if fold != "" && start+rows >= len(tasks) && len(tasks)-start < rows {
 		lines = append(lines, fold)
 	}
 	return lines

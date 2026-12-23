@@ -81,6 +81,10 @@ func checkInvariants(t *testing.T, m model, trail string) {
 		}
 	}
 
+	if got, want := m.activeDueMax(), dueColMax(m.cache.active, m.frameTime); got != want {
+		t.Fatalf("%s: the Due column is remembered as %d wide and is %d", trail, got, want)
+	}
+
 	// Cursors address rows that exist. An out-of-range cursor selects nothing,
 	// which turns the next key into a silent no-op.
 	if n := m.currentTaskListLen(); m.tab == tabTasks && m.mode == modeNormal && n > 0 && m.cursor >= n {

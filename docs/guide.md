@@ -8,7 +8,8 @@ version; the [CLI reference](cli.md) covers the `tjek <command>` side.
 - **Tasks**: the main list. Add, complete, delete, rename, set priority,
   size (S/M/L), due and start dates. The detail pane (`enter`) holds comments,
   dependencies, subtasks, a description (opened in `$EDITOR`), a live score
-  breakdown and the task's [history](#history).
+  breakdown and the task's [history](#history). A title too long for its row
+  is shown whole, over several lines, on the task under the cursor.
 - **Calendar**: a per-day activity timeline with project and tag roll-ups
   and a tracked-time heatmap. Time entries can be edited or deleted in place.
 - **Projects**: tasks grouped by project, how many are open and what share

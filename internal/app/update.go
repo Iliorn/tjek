@@ -1116,7 +1116,7 @@ func (m *model) clampCursors() {
 		case m.drillDetailOpen():
 			// The list beside an opened task is the list panel, windowed by
 			// listOffset, which the tag or project list was using a moment ago.
-			m.clampListOffsetVisible(m.cursor, len(tasks), m.drillTaskVisibleRows())
+			m.clampTaskListOffset(len(tasks))
 		case m.tab == tabTags:
 			// The group's list sits in the pane, which windows itself around
 			// the cursor; listOffset stays the group list's above it.
@@ -1140,7 +1140,7 @@ func (m *model) clampCursors() {
 		clamp(&m.cursor, m.currentTaskListLen())
 		// Against the rows the list really shows, which change with more than
 		// the cursor: a detail opened under the list, a timer line, a prompt.
-		m.clampListOffsetVisible(m.cursor, m.currentTaskListLen(), m.taskListRows())
+		m.clampTaskListOffset(m.currentTaskListLen())
 	case tabCalendar:
 		clamp(&m.calendar.entryCursor, len(m.activitiesForDay(m.calendar.selected)))
 	case tabBoard:

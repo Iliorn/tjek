@@ -11,6 +11,12 @@ reader is deciding whether to upgrade, not reviewing the change. The reasoning
 belongs in the commit message, where it is kept next to the code it explains.
 `TestChangelogEntriesAreOneLine` enforces it.
 
+## [Unreleased]
+
+### Added
+
+- The selected task shows its whole title, going on under its row when the window is too narrow.
+
 ## [1.69.0] - 2026-12-23
 
 ### Changed

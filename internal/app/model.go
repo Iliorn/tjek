@@ -423,7 +423,11 @@ type model struct {
 	searchQuery           string
 	tagTabSearchQuery     string
 	listOffset            int
-	helpScroll            int
+	// measuringPane is set on the copies that ask how tall a group's pane wants
+	// to be. They leave the selected title's extra lines out: counted in, the
+	// split between the list and the pane would move with the cursor.
+	measuringPane bool
+	helpScroll    int
 	// helpFilter narrows the help overlay's rows; helpFiltering is true while
 	// the user is typing it, so the overlay's own keys (q, space, ?) don't get
 	// swallowed by the filter and vice versa.

@@ -1359,9 +1359,12 @@ func TestTaskRowBadgesSurviveTitleTruncation(t *testing.T) {
 	task := todo.New("A title long enough that it cannot possibly fit the column")
 	task.Recurrence = "weekly"
 	sub := todo.NewSubtask("step one", task.ID)
-	m := modelWithTasks(t, task, sub)
+	m := modelWithTasks(t, task, sub, todo.New("Short"))
 	m.termWidth = 70
 	m.refreshCaches()
+	// The selected row shows its whole title; the clipped ones are the others.
+	for m.cursor = 0; m.currentTodo().Title != "Short"; m.cursor++ {
+	}
 
 	var row string
 	for _, line := range strings.Split(m.View(), "\n") {

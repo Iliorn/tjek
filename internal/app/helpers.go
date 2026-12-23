@@ -539,6 +539,9 @@ type listCols struct {
 	// deps is the dependency view of a group pane (step numbers, what each
 	// row waits on, the rows tied to the selected one); nil elsewhere.
 	deps *groupDeps
+	// unfold is how many lines the selected row's title may go on for under the
+	// row (unfold.go); 0 clips it like the others.
+	unfold int
 }
 
 // hugColW sizes one list column: the wider of its header label and its widest
@@ -557,10 +560,9 @@ func hugColW(valueW int, header string) int {
 
 // dueColMax returns the widest rendered due value (formatDueShort) across the
 // given top-level tasks, used to size the active list's Due column to exactly
-// its content. Computed per frame rather than cached because the rendered width
-// depends on the current time — a task crossing a day boundary ("1d"→"today")
-// or the 28-day cutoff ("28d"→"15-06-26") changes its width — so the column
-// must track the exact strings the rows draw this frame and never clip them.
+// its content. The rendered width depends on the current day — a task crossing
+// a day boundary ("1d"→"today") or the 28-day cutoff ("28d"→"15-06-26")
+// changes its width — so a remembered value holds for that day only.
 func dueColMax(tasks []todo.Todo, now time.Time) int {
 	max := 0
 	for i := range tasks {
