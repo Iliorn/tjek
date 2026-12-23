@@ -7,21 +7,20 @@ on:
     branches: [main]
 
 jobs:
-  # The matrix is the platforms tjek actually ships: the release attaches a
-  # Linux and a Windows binary, and macOS installs from tagged source through
-  # the Homebrew tap. Testing only on Linux meant the Windows binary was first
-  # compiled by the release job — after the tag existed — and its
-  # platform-specific paths (editor resolution, the notepad fallback, the
-  # self-update file ops) were never run at all.
+  # The matrix is the platforms the release attaches a binary for.
+  # Testing only on Linux meant the Windows binary was first compiled by the
+  # release job — after the tag existed — and its platform-specific paths
+  # (editor resolution, the notepad fallback, the self-update file ops) were
+  # never run at all.
   #
-  # macOS runs on the Intel image: GitHub's Apple silicon runners are short, and
-  # a job none picks up within 15 minutes is cancelled and turns the run red
-  # with nothing tested. The `cross` job compiles the Apple silicon build.
+  # macOS is compiled by the `cross` job but not tested: GitHub's macOS runners
+  # are short, and a job none picks up within 15 minutes is cancelled and turns
+  # the run red with nothing tested.
   test:
     strategy:
       fail-fast: false # one platform failing should not hide the others
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

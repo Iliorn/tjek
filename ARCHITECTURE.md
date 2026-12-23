@@ -29,9 +29,9 @@ go vet ./...
 golangci-lint run ./...                                  # config in .golangci.yml
 ```
 
-CI (`.github/workflows/ci.yml`) runs vet, test and build on ubuntu, windows and
-macos runners, a `cross` job that cross-compiles every release target, and a
-separate golangci-lint job. The matrix exists so platform-specific code runs
+CI (`.github/workflows/ci.yml`) runs vet, test and build on ubuntu and
+windows runners, a `cross` job that cross-compiles every release target and both
+macOS builds, and a separate golangci-lint job. macOS is compiled, not tested. The matrix exists so platform-specific code runs
 before a release rather than being first compiled by it. `os.UserHomeDir` reads
 `%USERPROFILE%` on Windows and `$HOME` elsewhere, so `TestMain` sets both;
 `TestStorageStaysInsideTheTestHome` fails if the redirect stops covering a

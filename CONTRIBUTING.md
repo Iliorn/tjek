@@ -12,7 +12,7 @@ go vet ./...
 golangci-lint run ./...
 ```
 
-Those are what CI runs, on Linux, Windows and macOS, plus `go test -race`, the
+Those are what CI runs, on Linux and Windows, plus `go test -race`, the
 per-package coverage floors (`scripts/coverage.sh`) and `govulncheck`.
 `scripts/check.sh` runs them together (gofmt, vet, golangci-lint, the shuffled
 suite with its coverage floors, govulncheck; `--race` adds the race run), and
