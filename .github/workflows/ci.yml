@@ -13,11 +13,15 @@ jobs:
   # compiled by the release job — after the tag existed — and its
   # platform-specific paths (editor resolution, the notepad fallback, the
   # self-update file ops) were never run at all.
+  #
+  # macOS runs on the Intel image: GitHub's Apple silicon runners are short, and
+  # a job none picks up within 15 minutes is cancelled and turns the run red
+  # with nothing tested. The `cross` job compiles the Apple silicon build.
   test:
     strategy:
       fail-fast: false # one platform failing should not hide the others
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
