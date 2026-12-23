@@ -17,6 +17,10 @@ belongs in the commit message, where it is kept next to the code it explains.
 
 - Long titles get more of a narrow window, and Tags give way before Due, Score, Size and Project.
 
+### Fixed
+
+- The Projects and Tags lists leave out a column that does not fit instead of cutting it in half.
+
 ## [1.68.0] - 2026-12-23
 
 ### Added

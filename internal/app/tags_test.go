@@ -238,6 +238,38 @@ func TestTagsTabNarrowNoWrap(t *testing.T) {
 	}
 }
 
+// A column of the group list is drawn whole or not at all: a clipped "tod" is
+// neither a date nor a blank. What is open stays at every width, and Last goes
+// before the columns that say how much is left.
+func TestGroupListDropsColumnsWhole(t *testing.T) {
+	defer applyLang(string(langEN))
+	late := todo.New("Late")
+	late.Tags = []string{"a-tag-with-a-long-name"}
+	late.DueDate = time.Now().AddDate(0, 0, -2)
+	m := newTagModel(late, todo.New("Untagged"))
+	m.tab = tabTags
+	m.refreshCaches()
+	for _, lang := range availableLanguages {
+		applyLang(string(lang))
+		for width := 40; width <= 120; width++ {
+			m.termWidth = width
+			out := ansi.Strip(m.renderTagList())
+			for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+				if w := runeLen(line); w > width-8 {
+					t.Errorf("%s, width %d: %d cells in a pane of %d: %q", lang, width, w, width-8, line)
+				}
+			}
+			head := strings.SplitN(out, "\n", 2)[0]
+			if !strings.Contains(head, tr("Open")) {
+				t.Errorf("%s, width %d: the open count is gone: %q", lang, width, head)
+			}
+			if strings.Contains(head, tr("Last")) && !(strings.Contains(head, tr("Done")) && strings.Contains(head, tr("Overdue"))) {
+				t.Errorf("%s, width %d: Last outlived Done or Overdue: %q", lang, width, head)
+			}
+		}
+	}
+}
+
 // tagTaskList is what both the tag pane and the drill cursor read, so its
 // order is a contract: open tasks ranked highest first, subtasks folded under
 // their parent as on the Tasks tab (all of them once unfolded, tagged or

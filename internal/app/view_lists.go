@@ -86,27 +86,54 @@ func (m model) renderGroupRows(g groupRows) string {
 	b := getBuilder()
 	defer putBuilder(b)
 
-	gap := strings.Repeat(" ", listColGap)
 	openHdr, lateHdr, lastHdr := tr("Open"), tr("Overdue"), tr("Last")
 	labelMax, openW, lateW, lastW := 0, runeLen(openHdr), runeLen(lateHdr), runeLen(lastHdr)
 	doneHdr := tr("Done")
 	doneW := max(runeLen(doneHdr), len("100%"))
-	anyLate := false
+	showLate := false
 	for _, key := range g.keys {
 		s := g.sums[key]
 		labelMax = max(labelMax, runeLen(g.label(key)))
 		openW = max(openW, len(strconv.Itoa(s.open)))
 		lastW = max(lastW, runeLen(formatSince(s.last, m.frameTime)))
-		anyLate = anyLate || s.overdue > 0
+		showLate = showLate || s.overdue > 0
 	}
 	nameW := contentFitWidth(m.termWidth, labelMax, listColGap, runeLen(g.nameHdr)+listColGap)
 	avail := m.termWidth - 8
 
-	header := cursorGap + padRight(g.nameHdr, nameW) + padLeft(openHdr, openW) + gap + padLeft(doneHdr, doneW) + gap
-	if anyLate {
-		header += padLeft(lateHdr, lateW) + gap
+	// A column that does not fit whole is left out: Last first, then Done,
+	// then Overdue. How much is open stays longest.
+	showDone, showLast := true, true
+	rowW := func() int {
+		w := len(cursorGap) + nameW + openW
+		if showDone {
+			w += listColGap + doneW
+		}
+		if showLate {
+			w += listColGap + lateW
+		}
+		if showLast {
+			w += listColGap + lastW
+		}
+		return w
 	}
-	header += padLeft(lastHdr, lastW) + gap
+	for _, show := range []*bool{&showLast, &showDone, &showLate} {
+		if rowW() <= avail {
+			break
+		}
+		*show = false
+	}
+	// cell is one value right-aligned in its column behind the gap, or nothing
+	// when the column is left out.
+	cell := func(show bool, v string, w int) string {
+		if !show {
+			return ""
+		}
+		return strings.Repeat(" ", listColGap) + padLeft(v, w)
+	}
+
+	header := cursorGap + padRight(g.nameHdr, nameW) + padLeft(openHdr, openW) +
+		cell(showDone, doneHdr, doneW) + cell(showLate, lateHdr, lateW) + cell(showLast, lastHdr, lastW)
 	b.WriteString(headerStyle.Render(padRight(header, avail)) + "\n")
 
 	end := min(g.start+g.count, len(g.keys))
@@ -130,15 +157,12 @@ func (m model) renderGroupRows(g groupRows) string {
 		if s.finished() {
 			open = "─"
 		}
-		openCell := padLeft(open, openW) + gap
+		openCell := padLeft(open, openW)
 		// Of everything ever in the group, the share that is done.
 		total := max(s.open+s.done, 1)
-		doneCell := padLeft(fmt.Sprintf("%d%%", (s.done*100+total/2)/total), doneW) + gap
-		lateCell := ""
-		if anyLate {
-			lateCell = padLeft(late, lateW) + gap
-		}
-		lastCell := padLeft(formatSince(s.last, m.frameTime), lastW) + gap
+		doneCell := cell(showDone, fmt.Sprintf("%d%%", (s.done*100+total/2)/total), doneW)
+		lateCell := cell(showLate, late, lateW)
+		lastCell := cell(showLast, formatSince(s.last, m.frameTime), lastW)
 
 		switch {
 		case i == g.cursor:

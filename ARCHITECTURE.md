@@ -228,7 +228,8 @@ everything.
   on, ↧ what waits on it). What a task waits on and what it blocks
   are columns every list can show (Waits on, Blocks; `cache.dependents`). Summaries are built in
   `refreshCaches` (`refreshGroups`). Both lists
-  draw through `renderGroupRows` and their panes through `groupPane`: the
+  draw through `renderGroupRows` (a count column that does not fit is left out
+  whole: Last, then Done, then Overdue) and their panes through `groupPane`: the
   group's summary over its task list, which enter walks in place, and the group
   list stays above it on both tabs. Stacked, the list and its pane split the
   height by need (`splitStack`): each gets its rows while both fit, and two
