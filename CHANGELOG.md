@@ -11,6 +11,12 @@ reader is deciding whether to upgrade, not reviewing the change. The reasoning
 belongs in the commit message, where it is kept next to the code it explains.
 `TestChangelogEntriesAreOneLine` enforces it.
 
+## [Unreleased]
+
+### Changed
+
+- Long titles get more of a narrow window, and Tags give way before Due, Score, Size and Project.
+
 ## [1.68.0] - 2026-12-23
 
 ### Added

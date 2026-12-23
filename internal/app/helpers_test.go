@@ -633,15 +633,48 @@ func TestTaskListColsTitleGrowsOnWideTerminal(t *testing.T) {
 	}
 }
 
-// The Tags column is allowed to cost other columns their place, but only the
-// three cells it takes to say "+N". A row that has tags and no room for them
-// should still report that they exist.
-func TestNarrowListKeepsRoomForTheTagCount(t *testing.T) {
-	c := taskListCols(60, false, 40, 30, true, 8, 8)
+// The Tags column is there with room for its "+N" count or not there at all,
+// and it is the first of the built-in columns to go: most rows leave it blank,
+// and none of the others may be missing while it is drawn.
+func TestTagsGiveWayBeforeTheOtherColumns(t *testing.T) {
 	const fixed = 6
-	inner := 60 - 8
-	if left := inner - fixed - c.titleW - shownColsW(c); left < tagsOverflowMinW {
-		t.Errorf("narrow list left %d cells for the tags cell, want >= %d", left, tagsOverflowMinW)
+	for width := 30; width <= 200; width++ {
+		c := taskListCols(width, false, 120, 30, true, 8, 8)
+		if !c.showTags {
+			continue
+		}
+		if left := width - 8 - fixed - c.titleW - shownColsW(c); left < tagsOverflowMinW {
+			t.Errorf("width %d: %d cells for the tags cell, want >= %d", width, left, tagsOverflowMinW)
+		}
+		if !c.showDue || !c.showLast || !c.showSize || !c.showProject {
+			t.Errorf("width %d: tags are drawn while another column is dropped: %+v", width, c)
+		}
+	}
+	// A phone in portrait still says how late a task is.
+	if c := taskListCols(45, false, 120, 12, true, 8, 8); !c.showDue || c.showTags {
+		t.Errorf("at 45 columns want Due and no Tags, got %+v", c)
+	}
+}
+
+// A long title has titleClaimPct of the pane before any other built-in column
+// is drawn, so a plain 80-column window reads as titles and not as a table.
+func TestLongTitlesClaimTheirShareOfTheRow(t *testing.T) {
+	for _, width := range []int{60, 80, 100} {
+		inner := width - 8
+		c := taskListCols(width, false, 120, 12, true, 8, 8)
+		if want := inner * titleClaimPct / 100; c.titleW < want {
+			t.Errorf("width %d: titleW = %d, want at least %d", width, c.titleW, want)
+		}
+	}
+	if c := taskListCols(80, false, 120, 12, true, 8, 8); !c.showProject || !c.showDue || !c.showLast || !c.showSize {
+		t.Errorf("80 columns should still hold Score, Due, Size and Project: %+v", c)
+	}
+	// A column switched on by hand is not traded for a wider title.
+	show := defaultListColumns()
+	show["created"] = true
+	c := taskListColsShown(80, false, 120, 0, true, 8, 0, show, map[string]int{})
+	if len(shownExtras(c)) != 1 {
+		t.Errorf("the Created column gave way to the title's claim: %+v", c)
 	}
 }
 

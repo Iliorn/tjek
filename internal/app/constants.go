@@ -172,6 +172,12 @@ const (
 	// in the chips.
 	tagsReservePct = 20
 
+	// titleClaimPct is the share of the pane a long title gets on the Tasks
+	// list before any other column does: columns drop until it has this much.
+	// At 80 columns it leaves room for Score, Due, Size and a short project
+	// name, and the tags give way.
+	titleClaimPct = 45
+
 	footerHeight   = 1
 	minHeaderLines = 2
 	// panelChromeLines is what a panel spends on anything but content: two

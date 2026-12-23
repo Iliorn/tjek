@@ -872,8 +872,13 @@ The kanban tab (tab 5). Its configuration is a `boardConfig` on the model.
   shown (`taskSorts`, `taskSortsShown`); switching off the sorted column puts
   the list back on Sequence (`settleTaskSort`). A sort mode is stored by
   number, so a new one is appended.
-- **The title takes width first; tags degrade.** `taskListCols` reserves at
-  most `tagsReservePct` for tags (floored at `tagsOverflowMinW`). The tags cell
+- **The title takes width first; tags degrade.** A long title claims
+  `titleClaimPct` of the pane, and `taskListColsShown` drops columns until it
+  has it: extras, Tags, Project, Size, Score, and Due last. An extra column
+  that fits beside the narrower title (`contentFitWidth`) keeps its place, as
+  it was switched on by hand. Past its claim the title grows into what is left
+  after a reserve for tags, at most `tagsReservePct` (floored at
+  `tagsOverflowMinW`). The tags cell
   is sized per row at render time (`renderRowTags` → `renderTaskTagsClipped`),
   dropping chips from the end behind a `+N` count.
 - **No glyph a terminal may draw double-width.** Symbols with an emoji face

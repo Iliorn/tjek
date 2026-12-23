@@ -682,30 +682,39 @@ func taskListColsShown(termWidth int, isHistory bool, contentMax, tagsMax int, h
 		return w
 	}
 
-	// Drop order on narrow terminals:
-	//   active:  extras → Project → Size → Score → Due  (Project drops
-	//            first since it shows on most rows as a single short word;
-	//            keep Due longest — it's the hard fact)
-	//   history: Due  → Completed     (Size and Project never shown)
-	// The extra columns go before any of these, the last switched on first.
-	var drop []*bool
-	for i := len(c.extras) - 1; i >= 0; i-- {
-		drop = append(drop, &c.extras[i].show)
+	// A row that has tags keeps enough room to say so while the column is
+	// shown. Three cells buy " +N", which is the difference between "this task
+	// has two more tags" and "this task has no tags". It is only a floor: the
+	// tags themselves take whatever is left over.
+	fits := func() bool {
+		tagsMin := 0
+		if c.showTags {
+			tagsMin = tagsOverflowMinW
+		}
+		return inner-fixed-c.titleW-colsW()-tagsMin >= 0
 	}
-	drop = append(drop, &c.showProject, &c.showSize, &c.showLast, &c.showDue)
+
+	// Drop order on narrow terminals:
+	//   active:  extras → Tags → Project → Size → Score → Due  (Tags first,
+	//            since most rows leave it blank; Project next, a single short
+	//            word; keep Due longest — it's the hard fact)
+	//   history: Due  → Completed     (Size and Project never shown)
+	// The last extra column switched on goes first.
+	for i := len(c.extras) - 1; i >= 0 && !fits(); i-- {
+		c.extras[i].show = false
+	}
+	drop := []*bool{&c.showTags, &c.showProject, &c.showSize, &c.showLast, &c.showDue}
 	if isHistory {
 		drop = []*bool{&c.showDue, &c.showLast}
-	}
-	// A row that has tags keeps enough room to say so. Three cells buy " +N",
-	// which is the difference between "this task has two more tags" and "this
-	// task has no tags" — a distinction the row cannot make in fewer. It is
-	// only a floor: the tags themselves still take whatever is left over.
-	tagsMin := 0
-	if c.showTags {
-		tagsMin = tagsOverflowMinW
+	} else if len(shownExtras(c)) == 0 {
+		// A long title claims titleClaimPct of the pane before the columns
+		// after it do. Not beside an extra column: that one was switched on by
+		// hand, so it stays for as long as the narrower title leaves it room.
+		claim := min(inner*titleClaimPct/100, nameColMaxWidth)
+		c.titleW = max(c.titleW, min(contentMax+listColGap, claim))
 	}
 	for _, d := range drop {
-		if inner-fixed-c.titleW-colsW()-tagsMin >= 0 {
+		if fits() {
 			break
 		}
 		*d = false
@@ -727,7 +736,7 @@ func taskListColsShown(termWidth int, isHistory bool, contentMax, tagsMax int, h
 	// collapsed to a marker. Capping the reserve and letting the cell degrade
 	// to "#bug +2" spends the width on whichever column can use it.
 	tagsReserve := 0
-	if tagsMax > 0 {
+	if c.showTags {
 		tagsReserve = 1 + tagsMax
 		if capW := inner * tagsReservePct / 100; tagsReserve > capW {
 			tagsReserve = capW
