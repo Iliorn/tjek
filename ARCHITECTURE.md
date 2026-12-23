@@ -478,6 +478,9 @@ support, so name-bearing layouts go through `localized*` helpers).
 - **`score.go`**: the score: five dimensions, three bias knobs, the
   activity-heat snapshot behind Momentum, the `Ranker` value that carries all
   three inputs, hit rate and miss analysis.
+  Heat and hit rate leave out a coding agent's work, told by the name it signs
+  with (`todo.AgentAuthor`, `ClosedByAgent`): both are about the person the list
+  is for.
 - **`explain.go`**: one task's score as a breakdown with per-factor reason
   codes, its position and margins to its neighbours, and a forecast of the
   moments its rank moves on its own (the midnight deadline step, momentum

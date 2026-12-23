@@ -253,6 +253,46 @@ func TestComputeActivityHeat(t *testing.T) {
 	}
 }
 
+// An agent's completions, comments and timers leave its project cold; the same
+// work by a person warms it, also on a task an agent touched too.
+func TestAgentWorkIsNoMomentum(t *testing.T) {
+	now := fixedNow
+	recent := now.Add(-time.Hour)
+	mk := func(id, author string) todo.Todo {
+		tt := todo.New(id)
+		tt.ID, tt.Project = id, id
+		switch strings.SplitN(id, " ", 2)[1] {
+		case "close":
+			tt.Status, tt.CompletedAt = todo.Done, recent
+			tt.History = []todo.Event{{Action: todo.ActionClosed, Author: author, At: recent}}
+		case "comment":
+			tt.Comments = []todo.Comment{{CreatedAt: recent, Author: author}}
+		case "timer":
+			tt.TimeEntries = []todo.TimeEntry{{StartedAt: recent, Author: author}}
+		}
+		return tt
+	}
+	var set []todo.Todo
+	for _, how := range []string{"close", "comment", "timer"} {
+		set = append(set, mk("agent "+how, "claude-2b91"), mk("person "+how, "mark"))
+	}
+	both := mk("both comment", "claude-2b91")
+	both.Comments = append(both.Comments, todo.Comment{CreatedAt: recent, Author: "mark"})
+	set = append(set, both)
+
+	for name, h := range map[string]Heat{
+		"ComputeHeat":   ComputeHeat(now, todoPtrs(set)),
+		"ComputeHeatAt": ComputeHeatAt(now, todoPtrs(set)),
+	} {
+		for _, tt := range set {
+			want := !strings.HasPrefix(tt.ID, "agent")
+			if got := hot(h.projects, tt.Project); got != want {
+				t.Errorf("%s: project of %q hot = %v, want %v", name, tt.ID, got, want)
+			}
+		}
+	}
+}
+
 func TestAgeDimLinear(t *testing.T) {
 	created := fixedNow.Add(-10 * 24 * time.Hour)
 	if got := ageDim(fixedNow, created); !approxEq(got, 1.0) {
@@ -428,6 +468,9 @@ func TestSequenceHitStats(t *testing.T) {
 		mkDone("old-hit", 2, 4*time.Hour),   // pushed out by window=3
 		mkDone("legacy", 0, 30*time.Minute), // no rank recorded — not rated
 	}
+	byAgent := mkDone("agent", 40, 10*time.Minute) // an agent's pick — not rated
+	byAgent.History = []todo.Event{{Action: todo.ActionClosed, Author: "claude-2b91"}}
+	todos = append(todos, byAgent)
 	pendingNoise := todo.New("pending")
 	todos = append(todos, pendingNoise)
 

@@ -11,6 +11,16 @@ reader is deciding whether to upgrade, not reviewing the change. The reasoning
 belongs in the commit message, where it is kept next to the code it explains.
 `TestChangelogEntriesAreOneLine` enforces it.
 
+## [Unreleased]
+
+### Changed
+
+- Momentum and the sequence hit rate count your own work, no longer what a coding agent did.
+
+### Security
+
+- Built with Go 1.26.12, which fixes six standard-library flaws, most in `net/http`.
+
 ## [1.67.2] - 2026-10-28
 
 ### Added

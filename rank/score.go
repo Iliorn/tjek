@@ -11,9 +11,9 @@
 //
 //	U  Urgency    closeness to deadline (0..10+)
 //	I  Importance priority bucket (0/5/10)
-//	M  Momentum   activity heat: 10 when the task or its project saw activity
-//	              (completion, timer, comment) inside MomentumWindow, 5 when
-//	              only one of its tags did, 0 cold
+//	M  Momentum   activity heat: 10 when a person worked on the task or its
+//	              project (completion, timer, comment) inside MomentumWindow,
+//	              5 when only on one of its tags, 0 cold
 //	Size          quick-win nudge (S=2, M=1, L=0)
 //	Age           rot-guard: +0.1/day, +0.2/day past 30, counted from the
 //	              start date when that is later than creation
@@ -247,7 +247,10 @@ const MomentumWindow = 48 * time.Hour
 
 // Heat is the recent-activity snapshot the Momentum dimension reads:
 // which tasks, projects, and tags saw a completion, a time entry, or a comment
-// inside MomentumWindow. The zero value means everything is cold (momentum 0),
+// by a person inside MomentumWindow. What a coding agent does warms nothing
+// (todo.AgentAuthor): momentum follows what the reader of the list is deep in,
+// and agents working through a list would otherwise keep every project hot at
+// once, which ranks nothing. The zero value means everything is cold (momentum 0),
 // which is what a process that never computes heat — the sync server
 // persisting merged rows — correctly falls back to; every user-facing surface
 // recomputes it on load or cache refresh.
@@ -276,7 +279,7 @@ func hot(m map[string]time.Time, key string) bool {
 }
 
 // ComputeHeat scans the full task set (done tasks included — their
-// completions are the strongest signal) and marks the task, its project, and
+// completions are the strongest signal; an agent's work is none) and marks the task, its project, and
 // its tags hot when any signal lands inside the window ending at `now`, with
 // the newest such signal as the value.
 func ComputeHeat(now time.Time, todos []*todo.Todo) Heat {
@@ -288,14 +291,19 @@ func ComputeHeat(now time.Time, todos []*todo.Todo) Heat {
 				newest = ts
 			}
 		}
-		bump(t.CompletedAt)
+		if !t.ClosedByAgent() {
+			bump(t.CompletedAt)
+		}
 		for _, c := range t.Comments {
-			if c.DeletedAt.IsZero() {
+			if c.DeletedAt.IsZero() && !todo.AgentAuthor(c.Author) {
 				bump(c.CreatedAt)
 				bump(c.ModifiedAt)
 			}
 		}
 		for _, e := range t.TimeEntries {
+			if todo.AgentAuthor(e.Author) {
+				continue
+			}
 			if e.IsRunning() {
 				// A running timer cannot go cold while it runs, so its signal
 				// is always "now" — a full window out, refreshed every refresh.
@@ -327,9 +335,11 @@ func ComputeHeatAt(at time.Time, todos []*todo.Todo) Heat {
 				newest = ts
 			}
 		}
-		bump(t.CompletedAt)
+		if !t.ClosedByAgent() {
+			bump(t.CompletedAt)
+		}
 		for _, c := range t.Comments {
-			if c.DeletedAt.IsZero() {
+			if c.DeletedAt.IsZero() && !todo.AgentAuthor(c.Author) {
 				bump(c.CreatedAt)
 				bump(c.ModifiedAt)
 			}
@@ -338,7 +348,7 @@ func ComputeHeatAt(at time.Time, todos []*todo.Todo) Heat {
 			// A time entry is a signal if it overlapped the window at all:
 			// started before `at` and not stopped before the window opened.
 			// (IsRunning is a *current* fact, meaningless for a past moment.)
-			if !e.StartedAt.IsZero() && e.StartedAt.Before(at) &&
+			if !todo.AgentAuthor(e.Author) && !e.StartedAt.IsZero() && e.StartedAt.Before(at) &&
 				(e.StoppedAt.IsZero() || e.StoppedAt.After(cutoff)) {
 				// The signal counted until it stopped, or until `at` for an
 				// entry still open then.
@@ -768,13 +778,14 @@ func CaptureRankAtDone(r Ranker, todos []*todo.Todo, t *todo.Todo) {
 }
 
 // RatedCompletions returns the rank-stamped completions the hit-rate metric
-// reads — done, top-level, stamped, timestamped — most recent first, truncated
-// to `window`. Shared by HitStats and AnalyzeMisses so the two
+// reads — done by a person, top-level, stamped, timestamped — most recent
+// first, truncated to `window`. A task an agent closed says what the agent was
+// told to do, not whether the ranking suits the person tuning it. Shared by HitStats and AnalyzeMisses so the two
 // always agree on which completions count.
 func RatedCompletions(todos []*todo.Todo, window int) []*todo.Todo {
 	var recent []*todo.Todo
 	for _, t := range todos {
-		if t.Status != todo.Done || t.ParentID != "" || t.SeqRankAtDone <= 0 || t.CompletedAt.IsZero() {
+		if t.Status != todo.Done || t.ParentID != "" || t.SeqRankAtDone <= 0 || t.CompletedAt.IsZero() || t.ClosedByAgent() {
 			continue
 		}
 		recent = append(recent, t)

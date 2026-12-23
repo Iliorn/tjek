@@ -155,7 +155,8 @@ before history existed start with none.
 ## What to work on next
 
 The **Sequence** sort ranks pending tasks by a weighted score: deadline,
-priority, momentum (what you have been working on), size and age. The Score
+priority, momentum (what you have been working on, not what a coding agent
+did on its own), size and age. The Score
 column is a percentage of the top task, so 100% is what tjek thinks you
 should do now. Tune the weights in Settings (Relaxed / Balanced / Intense per
 dimension), and press `w` on any task to see the points behind its
