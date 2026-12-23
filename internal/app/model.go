@@ -1081,7 +1081,8 @@ func (m *model) markModified(ids ...string) {
 
 func (m *model) markCacheDirty() {
 	m.cache.dirty = true
-	m.cache.groupLists, m.cache.dayActs = nil, nil
+	m.cache.dropGroupLists()
+	m.cache.dayActs = nil
 	m.invalidateDetailCache()
 }
 
@@ -1842,7 +1843,7 @@ func (m *model) setExpanded(id string, open bool) {
 		delete(m.expandedTasks, id)
 	}
 	if m.cache != nil {
-		m.cache.groupLists = nil
+		m.cache.dropGroupLists()
 	}
 }
 

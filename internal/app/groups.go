@@ -303,8 +303,9 @@ type groupDeps struct {
 }
 
 // groupDepsFor builds the dependency view of a group's rows, or nil when no
-// row waits on anything: every task is then step 1. sel is the drill cursor, -1 for a preview.
-func (m model) groupDepsFor(tasks []todo.Todo, nested []bool, sel int) *groupDeps {
+// row waits on anything: every task is then step 1. Which rows are tied to the
+// selected one is withSelection's to add.
+func (m model) groupDepsFor(tasks []todo.Todo, nested []bool) *groupDeps {
 	var roots []*todo.Todo
 	for i := range tasks {
 		if !nested[i] && tasks[i].Status != todo.Done {
@@ -320,11 +321,9 @@ func (m model) groupDepsFor(tasks []todo.Todo, nested []bool, sel int) *groupDep
 		return nil
 	}
 	d := &groupDeps{
-		step:       steps,
-		first:      make(map[string]bool),
-		stepW:      runeLen(strconv.Itoa(top)) + 1,
-		selWaitsOn: make(map[string]bool),
-		waitsOnSel: make(map[string]bool),
+		step:  steps,
+		first: make(map[string]bool),
+		stepW: runeLen(strconv.Itoa(top)) + 1,
 	}
 	last := 0
 	for _, t := range roots {
@@ -333,18 +332,94 @@ func (m model) groupDepsFor(tasks []todo.Todo, nested []bool, sel int) *groupDep
 			last = s
 		}
 	}
-	if sel >= 0 && sel < len(tasks) {
-		cur := &tasks[sel]
-		for _, id := range cur.Dependencies {
-			d.selWaitsOn[id] = true
-		}
-		for i := range tasks {
-			if slices.Contains(tasks[i].Dependencies, cur.ID) {
-				d.waitsOnSel[tasks[i].ID] = true
-			}
+	return d
+}
+
+// withSelection is d with the rows tied to the one at sel, the drill cursor;
+// -1 (a preview) ties none. d is shared between frames, so it returns a copy.
+func (d *groupDeps) withSelection(tasks []todo.Todo, sel int) *groupDeps {
+	if d == nil || sel < 0 || sel >= len(tasks) {
+		return d
+	}
+	out := *d
+	out.selWaitsOn, out.waitsOnSel = make(map[string]bool), make(map[string]bool)
+	cur := &tasks[sel]
+	for _, id := range cur.Dependencies {
+		out.selWaitsOn[id] = true
+	}
+	for i := range tasks {
+		if slices.Contains(tasks[i].Dependencies, cur.ID) {
+			out.waitsOnSel[tasks[i].ID] = true
 		}
 	}
-	return d
+	return &out
+}
+
+// groupMeasure is what sizing a group's columns needs to know of its tasks:
+// the widest value of each column, which rows are nested, and the dependency
+// view. None of it depends on the window or the cursor.
+type groupMeasure struct {
+	nested                                  []bool
+	deps                                    *groupDeps
+	contentMax, tagsMax, projectMax, dueMax int
+	hasDue                                  bool
+	extraMax                                map[string]int
+}
+
+// groupMeasureKey names a task list by its slice, which groupListMemo hands
+// out unchanged until the data does, and by the day, which relative dates are
+// drawn from. Holding the pointer keeps the list alive, so no other list can
+// turn up at its address.
+type groupMeasureKey struct {
+	first *todo.Todo
+	n     int
+	day   calDay
+}
+
+// measureGroup is the groupMeasure of tasks through cache.groupMeasures. One
+// frame sizes the same list several times (the clamp, the split between list
+// and pane, the pane with and without the timeline), and each walk reads
+// every task in the group.
+func (m model) measureGroup(tasks []todo.Todo) *groupMeasure {
+	if len(tasks) == 0 {
+		return &groupMeasure{}
+	}
+	key := groupMeasureKey{&tasks[0], len(tasks), dayKey(m.frameTime)}
+	if g, ok := m.cache.groupMeasures[key]; ok {
+		return g
+	}
+	g := m.measureGroupNow(tasks)
+	if m.cache.groupMeasures == nil {
+		m.cache.groupMeasures = make(map[groupMeasureKey]*groupMeasure)
+	}
+	m.cache.groupMeasures[key] = g
+	return g
+}
+
+// measureGroupNow is measureGroup without the memo.
+func (m model) measureGroupNow(tasks []todo.Todo) *groupMeasure {
+	g := &groupMeasure{nested: m.groupNestedRows(tasks), extraMax: map[string]int{}}
+	g.deps = m.groupDepsFor(tasks, g.nested)
+	for i := range tasks {
+		t := &tasks[i]
+		widenExtraMax(&m, t, g.extraMax)
+		// The width each row draws: a task row's whole label (badges
+		// included), a subtask row's title behind its indent.
+		if g.nested[i] {
+			w := runeLen(t.Title) + subtaskIndentW
+			if t.IsTimerRunning() {
+				w += 2 // the ⧗ in front of the title
+			}
+			g.contentMax = max(g.contentMax, w)
+		} else {
+			g.contentMax = max(g.contentMax, taskRowLabelWidth(m.taskRowLabelIn(t, g.deps)))
+		}
+		g.tagsMax = max(g.tagsMax, rowTagsWidth(t.Tags))
+		g.hasDue = g.hasDue || !t.DueDate.IsZero()
+		g.projectMax = max(g.projectMax, runeLen(t.Project))
+	}
+	g.dueMax = dueColMax(tasks, m.frameTime)
+	return g
 }
 
 // groupNestedRows reports, per row of a groupTaskList, whether it is drawn

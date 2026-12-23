@@ -233,33 +233,14 @@ func (m model) renderGroupTaskRows(tasks []todo.Todo, from, count, sel int, show
 // drill cursor (-1 for a preview), whose row the dependency view marks the
 // neighbours of.
 func (m model) groupTaskCols(tasks []todo.Todo, showProject bool, sel int) (listCols, []bool) {
-	nested := m.groupNestedRows(tasks)
-	deps := m.groupDepsFor(tasks, nested, sel)
-	contentMax, tagsMax, projectMax := 0, 0, 0
-	hasDue := false
-	extraMax := map[string]int{}
-	for i := range tasks {
-		widenExtraMax(&m, &tasks[i], extraMax)
-		// The width each row draws: a task row's whole label (badges
-		// included), a subtask row's title behind its indent.
-		if nested[i] {
-			w := runeLen(tasks[i].Title) + subtaskIndentW
-			if tasks[i].IsTimerRunning() {
-				w += 2 // the ⧗ in front of the title
-			}
-			contentMax = max(contentMax, w)
-		} else {
-			contentMax = max(contentMax, taskRowLabelWidth(m.taskRowLabelIn(&tasks[i], deps)))
-		}
-		tagsMax = max(tagsMax, rowTagsWidth(tasks[i].Tags))
-		hasDue = hasDue || !tasks[i].DueDate.IsZero()
-		if showProject {
-			projectMax = max(projectMax, runeLen(tasks[i].Project))
-		}
+	g := m.measureGroup(tasks)
+	projectMax := 0
+	if showProject {
+		projectMax = g.projectMax
 	}
-	cols := taskListColsShown(m.termWidth, false, contentMax, tagsMax, hasDue, dueColMax(tasks, m.frameTime), projectMax, m.columns, extraMax)
-	cols.deps = deps
-	return cols, nested
+	cols := taskListColsShown(m.termWidth, false, g.contentMax, g.tagsMax, g.hasDue, g.dueMax, projectMax, m.columns, g.extraMax)
+	cols.deps = g.deps.withSelection(tasks, sel)
+	return cols, g.nested
 }
 
 // groupFoldNote is the line the done tasks of a group fold into while

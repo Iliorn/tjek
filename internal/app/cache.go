@@ -56,6 +56,10 @@ type cacheState struct {
 	// sizing and its render — and each build walks and ranks the whole set.
 	// Cleared with the other derived data, and when a fold changes.
 	groupLists map[string][]todo.Todo
+	// groupMeasures memoizes the column measurements of those lists
+	// (measureGroup). Cleared with them, and whenever the Tasks list's own
+	// columns are measured again (refreshTaskColMetrics).
+	groupMeasures map[groupMeasureKey]*groupMeasure
 	// dayActs memoizes activitiesForDay for the one day it was last asked
 	// about (dayActsFor); nil means not built. Cleared with groupLists.
 	dayActs       []dayActivity
@@ -89,12 +93,16 @@ type cacheState struct {
 	activeColExtraMax   map[string]int // widest value of each shown extra column
 }
 
+// dropGroupLists forgets the group task lists and what was measured of them.
+func (c *cacheState) dropGroupLists() { c.groupLists, c.groupMeasures = nil, nil }
+
 // ── Cache management ──────────────────────────────────────────────────────────
 
 func (m *model) refreshCaches() {
 	m.frameTime = time.Now()
 	m.cache.builtAt = m.frameTime
-	m.cache.groupLists, m.cache.dayActs = nil, nil
+	m.cache.dropGroupLists()
+	m.cache.dayActs = nil
 	m.cache.backlog = &backlogMemo{}
 	m.cache.stats = &statsMemo{}
 
@@ -331,6 +339,7 @@ func (m *model) refreshTaskColMetrics() {
 	m.cache.activeColHasDue = hasDue
 	m.cache.activeColProjectMax = projectMax
 	m.cache.activeColExtraMax = extraMax
+	m.cache.groupMeasures = nil
 }
 
 // rankedScore is the score shown beside a task's position: its own, lifted by

@@ -366,7 +366,8 @@ A cursor step must cost well under a frame whatever the set's size, so what a
 key reads several times is built once. The drill-in lists
 (`groupListMemo` → `cache.groupLists`) and the calendar's day
 (`activitiesForDay` → `cache.dayActs`) are memoized and cleared with the rest
-of the derived data; a fold goes through `setExpanded`, the one writer of
+of the derived data, as is what sizing a drill-in list's columns measures of it
+(`measureGroup` → `cache.groupMeasures`); a fold goes through `setExpanded`, the one writer of
 `expandedTasks`, which clears the group lists too. Tag chips render on demand
 per row (`getRenderedTagsForTask`), not for every task on each refresh, and
 the Projects pane's timeline is drawn only for the rows the pane shows.

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"math/rand"
+	"reflect"
 	"testing"
 	"time"
 
@@ -91,6 +92,19 @@ func checkInvariants(t *testing.T, m model, trail string) {
 	if tasks, drilled := m.drillTaskList(); drilled && len(tasks) > 0 && m.cursor >= len(tasks) {
 		t.Fatalf("%s: drill cursor %d past the end of %d tasks", trail, m.cursor, len(tasks))
 	}
+
+	// What was measured of a group's list still holds: a memo that outlived an
+	// edit would clip a title, or size a column for a value that is gone.
+	if !m.cache.dirty {
+		for name, list := range m.cache.groupLists {
+			if len(list) == 0 {
+				continue
+			}
+			if got, want := m.measureGroup(list), m.measureGroupNow(list); !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s: the measurements of %s are stale:\n got %+v\nwant %+v", trail, name, got, want)
+			}
+		}
+	}
 }
 
 func monkeyModel(t *testing.T) model {
@@ -149,6 +163,25 @@ func TestMonkeyKeysPreserveInvariants(t *testing.T) {
 				trail = k
 			}
 		})
+	}
+}
+
+// A second read of a group's measurements is the first one's, until an edit.
+func TestGroupMeasurementsAreMadeOncePerChange(t *testing.T) {
+	m := monkeyModel(t)
+	m.switchTab(tabProjects)
+	first := m.measureGroup(m.getProjectTasks("House"))
+	if again := m.measureGroup(m.getProjectTasks("House")); again != first {
+		t.Error("the same list was measured twice")
+	}
+	for _, task := range m.tasks {
+		if task.Project == "House" {
+			task.Title += ", which has been cold since Monday"
+			m.markModified(task.ID)
+		}
+	}
+	if after := m.measureGroup(m.getProjectTasks("House")); after.contentMax <= first.contentMax {
+		t.Errorf("a longer title left contentMax at %d (was %d)", after.contentMax, first.contentMax)
 	}
 }
 
