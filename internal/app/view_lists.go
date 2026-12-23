@@ -392,18 +392,20 @@ func (m model) renderStatsList() string {
 	var oldestAge time.Duration
 	oldestTitle := ""
 	// Cycle time (start date→completed) of every completed task that had a
-	// start date, plus the count of pending tasks, both bucketed by size
-	// (index = int(todo.Size)). A task can be created well before it's started,
-	// so we measure from StartDate, not CreatedAt; tasks with no start date
-	// don't contribute. Feed the "Cycle time by size" and "Projected backlog
-	// clear" blocks below.
+	// start date, bucketed by size (index = int(todo.Size)). A task can be
+	// created well before it's started, so we measure from StartDate, not
+	// CreatedAt; tasks with no start date don't contribute. Feeds the "Cycle
+	// time by size" block below.
 	var cycleBySize [3][]time.Duration
-	var pendingBySize [3]int
+	var firstCreated time.Time
 
 	scope := m.statsScopedTodos()
 	for _, t := range scope {
 		if t.ParentID != "" {
 			continue
+		}
+		if firstCreated.IsZero() || t.CreatedAt.Before(firstCreated) {
+			firstCreated = t.CreatedAt
 		}
 		if !t.CreatedAt.Before(weekAgo) {
 			createdThisWeek++
@@ -438,9 +440,6 @@ func (m model) renderStatsList() string {
 			}
 		} else {
 			activeTasks++
-			if i := int(t.Size); i >= 0 && i < len(pendingBySize) {
-				pendingBySize[i]++
-			}
 			age := now.Sub(t.CreatedAt)
 			activeAges = append(activeAges, age)
 			if age > oldestAge {
@@ -466,8 +465,7 @@ func (m model) renderStatsList() string {
 		}
 	}
 
-	// Median cycle time per size, computed once (medianDuration sorts in place)
-	// and shared by the cycle-time and projection blocks.
+	// Median cycle time per size, computed once (medianDuration sorts in place).
 	var medBySize [3]time.Duration
 	var haveMed [3]bool
 	for i := range cycleBySize {
@@ -675,36 +673,36 @@ func (m model) renderStatsList() string {
 		}
 	})
 
-	// Rough ETA to clear the pending backlog: median cycle time × pending count
-	// per size, summed. Serial estimate (assumes one task finished after the
-	// next), so it's an upper-bound feel, not a schedule.
-	projection := section(func(sb *strings.Builder) {
-		sb.WriteString(statsHeaderStyle.Render(tr("  Projected backlog clear")) + "\n")
-		var total time.Duration
-		haveTotal := false
-		for _, s := range sizeRows {
-			n := pendingBySize[s.idx]
-			if n == 0 {
-				continue
+	// When the list runs empty if the last 30 days go on: the open tasks over
+	// how many it shrank by a day, tasks added counted against tasks closed. How
+	// long a closed task took says nothing here, since the ones that lie waiting
+	// are not among them. A list younger than 30 days is read over its own days,
+	// and one younger than a week has no pace yet.
+	projection := func() string { return "" }
+	if activeTasks > 0 {
+		projection = section(func(sb *strings.Builder) {
+			sb.WriteString(statsHeaderStyle.Render(tr("  Projected backlog clear")) + "\n")
+			paceLabel := detailLabelStyle.Render(statsLabelCell(tr("  Net pace (30d)")))
+			clearLabel := detailLabelStyle.Render(statsLabelCell(tr("  Projected clear")))
+			const window, minDays = 30, 7
+			days := window
+			if firstCreated.After(monthAgo) {
+				days = int(math.Ceil(tomorrow.Sub(firstCreated).Hours() / 24))
 			}
-			label := detailLabelStyle.Render(statsLabelCell("  " + s.label))
-			if !haveMed[s.idx] {
-				sb.WriteString(label + dimStyle.Render(fmt.Sprintf(tr("%d pending, no pace"), n)) + "\n")
-				continue
+			if days < minDays {
+				sb.WriteString(clearLabel + dimStyle.Render(tr("none yet")) + "\n")
+				return
 			}
-			sub := time.Duration(n) * medBySize[s.idx]
-			total += sub
-			haveTotal = true
-			sb.WriteString(label + normalStyle.Render(fmt.Sprintf("%d×%s=%s",
-				n, formatDaysCompact(medBySize[s.idx]), formatDaysCompact(sub))) + "\n")
-		}
-		totalLabel := detailLabelStyle.Render(statsLabelCell(tr("  Projected clear")))
-		if haveTotal {
-			sb.WriteString(totalLabel + normalStyle.Render("~"+formatDaysCompact(total)) + "\n")
-		} else {
-			sb.WriteString(totalLabel + dimStyle.Render(tr("none yet")) + "\n")
-		}
-	})
+			net := createdThisMonth - doneThisMonth
+			sb.WriteString(paceLabel + normalStyle.Render(fmt.Sprintf(tr("%+.1f tasks/day"), float64(net)/float64(days))) + "\n")
+			if net >= 0 {
+				sb.WriteString(clearLabel + overdueCountStyle.Render(tr("not at this pace")) + "\n")
+				return
+			}
+			left := time.Duration(float64(activeTasks*days) / float64(-net) * 24 * float64(time.Hour))
+			sb.WriteString(clearLabel + normalStyle.Render("~"+formatDaysCompact(left)) + "\n")
+		})
+	}
 
 	for n := maxCols; n > 1; n-- {
 		setCols(n)

@@ -16,6 +16,7 @@ belongs in the commit message, where it is kept next to the code it explains.
 ### Changed
 
 - Momentum and the sequence hit rate count your own work, no longer what a coding agent did.
+- Stats projects when the backlog clears from the last 30 days' net pace, and says when it won't.
 
 ### Security
 
