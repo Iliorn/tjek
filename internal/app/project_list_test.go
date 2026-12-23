@@ -58,7 +58,7 @@ func TestProjectListWindowFollowsCursor(t *testing.T) {
 // pressing Enter on a project must switch to a task-list view that uses the
 // same row renderer as the Tasks tab (checkbox, cursor marker, task title),
 // with the done tasks folded into one line until h, and the timeline strip in
-// the right column when an open task has a date to put on it.
+// the right column when two open tasks have a date to put on it.
 func TestProjectDrillUsesTaskRenderer(t *testing.T) {
 	tasks := []todo.Todo{
 		mkTodo("t1", "Alpha task", todo.Pending),
@@ -69,6 +69,7 @@ func TestProjectDrillUsesTaskRenderer(t *testing.T) {
 		tasks[i].Project = "myproject"
 	}
 	tasks[0].DueDate = startOfDay(time.Now()).AddDate(0, 0, 5)
+	tasks[1].DueDate = startOfDay(time.Now()).AddDate(0, 0, 9)
 	m := modelWithTasks(t, tasks...)
 	m.tab = tabProjects
 
@@ -364,7 +365,10 @@ func TestProjectTimelineGivesWayToTheListsColumns(t *testing.T) {
 	td := mkTodo("t1", "Dated task", todo.Pending)
 	td.Project = "apollo"
 	td.DueDate = newTestModel().frameTime.AddDate(0, 0, 5)
-	m := modelWithTasks(t, td)
+	other := mkTodo("t2", "Later task", todo.Pending)
+	other.Project = "apollo"
+	other.DueDate = newTestModel().frameTime.AddDate(0, 0, 9)
+	m := modelWithTasks(t, td, other)
 	m.tab = tabProjects
 
 	rowOf := func(width int) string {

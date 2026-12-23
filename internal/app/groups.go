@@ -361,17 +361,24 @@ func (m model) groupNestedRows(tasks []todo.Todo) []bool {
 	return nested
 }
 
-// hasDatedOpenTask reports whether a timeline has anything ahead of it to
-// draw: an open task with a start or a due date. Without one the chart is only
-// a record of when things were finished.
-func hasDatedOpenTask(tasks []todo.Todo) bool {
+// timelineMinDated is how many open tasks need a date before a project's
+// timeline is drawn. It shows how dated work lies against other dated work;
+// for one date the Due column says it, in a tenth of the width.
+const timelineMinDated = 2
+
+// hasTimeline reports whether tasks have enough ahead of them to draw a
+// timeline of: timelineMinDated open tasks with a start or a due date. Done
+// tasks do not count, as a chart of them is only a record of when things were
+// finished.
+func hasTimeline(tasks []todo.Todo) bool {
+	dated := 0
 	for i := range tasks {
 		t := &tasks[i]
 		if t.Status != todo.Done && (!plannedStart(*t).IsZero() || !t.DueDate.IsZero()) {
-			return true
+			dated++
 		}
 	}
-	return false
+	return dated >= timelineMinDated
 }
 
 // formatSince renders how long ago a group last moved, in the fewest cells

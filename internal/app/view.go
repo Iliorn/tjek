@@ -1335,13 +1335,13 @@ func (m model) projectPane(projects []string, maxLines int) (lines []string, tit
 }
 
 // projectPaneRows draws a project's column header and task rows, with the
-// timeline beside them when the project has dated open work and the pane is
-// wide enough for both. The timeline is bars only, row for row with the list,
+// timeline beside them when the project has one to draw (hasTimeline) and the
+// pane is wide enough for both. The timeline is bars only, row for row with the list,
 // so the list's titles and due dates are its labels and the selected row's
 // guide carries the eye across the gap.
 func (m model) projectPaneRows(tasks []todo.Todo, start, shown, sel int) []string {
 	w := m.termWidth - 8
-	if w < projStripMinWidth || !hasDatedOpenTask(tasks) {
+	if w < projStripMinWidth || !hasTimeline(tasks) {
 		return m.renderGroupTaskRows(tasks, start, shown, sel, false)
 	}
 	stripW := min(max(w*sideDetailColPct/100, sideDetailColMin), sideDetailColMax)
@@ -1350,11 +1350,12 @@ func (m model) projectPaneRows(tasks []todo.Todo, start, shown, sel int) []strin
 	lm.termWidth = listW + 8 // the row renderers draw termWidth-8 cells
 	// The list is what the pane is for and the timeline an extra: when the
 	// strip would cost the list a column it shows at full width (Score, Due,
-	// Size, or one switched on in Settings → Columns), the list keeps the
-	// width and the strip waits for a wider window.
+	// Size, Tags, or one switched on in Settings → Columns), the list keeps
+	// the width and the strip waits for a wider window.
 	full, _ := m.groupTaskCols(tasks, false, sel)
 	if beside, _ := lm.groupTaskCols(tasks, false, sel); beside.showLast != full.showLast ||
-		beside.showDue != full.showDue || beside.showSize != full.showSize || len(shownExtras(beside)) != len(shownExtras(full)) {
+		beside.showDue != full.showDue || beside.showSize != full.showSize ||
+		beside.showTags != full.showTags || len(shownExtras(beside)) != len(shownExtras(full)) {
 		return m.renderGroupTaskRows(tasks, start, shown, sel, false)
 	}
 	left := lm.renderGroupTaskRows(tasks, start, shown, sel, false)

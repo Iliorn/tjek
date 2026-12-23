@@ -236,7 +236,7 @@ everything.
   full panels get half each. `tagStackRows`/`projectListOuter` are read by
   the render and the offset clamp alike, so the rows drawn are the rows the
   cursor is kept in. The one difference is the Projects pane's rows
-  (`projectPaneRows`): when an open task has a date (`hasDatedOpenTask`), the
+  (`projectPaneRows`): when two open tasks have a date (`hasTimeline`), the
   pane is at least `projStripMinWidth` wide and the rows beside it keep every
   column they show at full width (`groupTaskCols`), a timeline strip
   (`renderGanttStrip`) runs beside the task rows, bar for row, and it always

@@ -16,6 +16,7 @@ belongs in the commit message, where it is kept next to the code it explains.
 ### Changed
 
 - Long titles get more of a narrow window, and Tags give way before Due, Score, Size and Project.
+- A project's timeline takes two open tasks with a date; one alone leaves the width to the titles.
 
 ### Fixed
 

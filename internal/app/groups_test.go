@@ -95,17 +95,19 @@ func TestVisibleGroupsHidesFinishedButKeepsThePinnedOne(t *testing.T) {
 	}
 }
 
-func TestHasDatedOpenTask(t *testing.T) {
+func TestTimelineNeedsTwoDatedOpenTasks(t *testing.T) {
 	undated := mkTodo("a", "a", todo.Pending)
 	doneDated := mkTodo("b", "b", todo.Done)
 	doneDated.DueDate = time.Now()
-	if hasDatedOpenTask([]todo.Todo{undated, doneDated}) {
-		t.Error("only a done task has a date; the timeline has nothing ahead to draw")
-	}
 	started := mkTodo("c", "c", todo.Pending)
 	started.StartDate = time.Now()
-	if !hasDatedOpenTask([]todo.Todo{undated, started}) {
-		t.Error("an open task with a start date belongs on a timeline")
+	due := mkTodo("d", "d", todo.Pending)
+	due.DueDate = time.Now()
+	if hasTimeline([]todo.Todo{undated, doneDated, started}) {
+		t.Error("one open task with a date has nothing to be laid out against")
+	}
+	if !hasTimeline([]todo.Todo{undated, started, due}) {
+		t.Error("two open tasks with a start or a due date belong on a timeline")
 	}
 }
 
