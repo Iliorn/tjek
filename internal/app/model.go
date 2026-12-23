@@ -72,7 +72,7 @@ const (
 	// settingKeyFirst is the first of the Keys page's rows, one per
 	// keyPageActions entry (settingKeyAction); they run to numSettingsRows.
 	settingKeyFirst = settingColFirst + 14
-	numSettingsRows = settingKeyFirst + 24
+	numSettingsRows = settingKeyFirst + 25
 )
 
 type pane int

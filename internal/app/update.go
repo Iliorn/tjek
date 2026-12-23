@@ -737,7 +737,11 @@ func (m model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "m":
-			// Merge tag — Tags tab only. Opens the same editor as rename but
+			if m.tab == tabTasks && !m.showHistory {
+				m.toggleMineFilter()
+				return m, nil
+			}
+			// Merge tag, on the Tags tab. Opens the same editor as rename but
 			// with an empty input and a "Merge into…" placeholder, so the
 			// user understands they're picking a *target* tag. The save
 			// path (renameTagGlobally) is merge-aware: if the typed name
@@ -817,6 +821,29 @@ func (m *model) toggleFocusFilter() {
 	m.cursor = 0
 	m.listOffset = 0
 	m.markFilterDirty()
+}
+
+// toggleMineFilter is m on the Tasks tab: the filter word "mine", in place of
+// any other filter, and off again. It unfolds a task that is listed only for a
+// step inside it, so the step that needs the person is on screen.
+func (m *model) toggleMineFilter() {
+	if canonicalInputWord(strings.ToLower(m.searchQuery)) == "mine" {
+		m.dropFocus(stateSearch)
+		m.exitFocus(stateSearch)
+		return
+	}
+	for id := range m.cache.mineSet {
+		if t := m.get(id); t != nil && !t.Mine() {
+			m.setExpanded(id, true)
+		}
+	}
+	m.searchQuery = inputWord("mine")
+	m.searchInput.SetValue(m.searchQuery)
+	m.pushFocus(stateSearch)
+	m.cursor = 0
+	m.listOffset = 0
+	m.markFilterDirty()
+	m.persistSettings()
 }
 
 // unfoldCurrent is → on a task list: the task under the cursor shows its

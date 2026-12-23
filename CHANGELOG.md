@@ -13,6 +13,11 @@ belongs in the commit message, where it is kept next to the code it explains.
 
 ## [Unreleased]
 
+### Added
+
+- `m` on the Tasks tab shows only what needs you: tasks tagged `#me`, which `claim --next` skips.
+- Filters take the word `mine` for the same tasks, in the app and in `--where`.
+
 ### Changed
 
 - Momentum and the sequence hit rate count your own work, no longer what a coding agent did.

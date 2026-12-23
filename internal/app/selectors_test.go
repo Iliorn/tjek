@@ -848,6 +848,7 @@ func TestFilterGrammar(t *testing.T) {
 	env := filterEnv{
 		tagExists: func(tag string) bool { return tags[tag] },
 		blocked:   func(id string) bool { return id == plumber.ID },
+		mine:      func(id string) bool { return id == milk.ID },
 	}
 	run := func(query string, env filterEnv) []string {
 		match := compileSearchWith(query, env)
@@ -885,6 +886,8 @@ func TestFilterGrammar(t *testing.T) {
 		"blocked":             {"Call plumber"},
 		"ready":               without("Call plumber"),
 		"active":              {"Read book"},
+		"mine":                {"Buy milk"},
+		"-mine":               without("Buy milk"),
 		"#bug or #urgent":     {"Fix login", "Call plumber"},
 		"#bug or @home p:low": {"Fix login", "Write essay"},
 		"milk or":             {"Buy milk"},

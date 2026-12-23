@@ -20,6 +20,7 @@ type cacheState struct {
 	filterDirty bool
 	overdueSet  map[string]bool
 	blockedSet  map[string]bool // tasks waiting on an unfinished dependency
+	mineSet     map[string]bool // tasks that need the person (todo.MineSet)
 	blockerSet  map[string]bool // tasks an unfinished task depends on
 	// waiting is the tasks hidden until their start date (waitingSet), nil
 	// when nothing waits or hiding is off; waitingList is the top-level ones
@@ -122,6 +123,7 @@ func (m *model) refreshCaches() {
 	}
 
 	m.rebuildDependencySets(all)
+	m.cache.mineSet = todo.MineSet(all)
 	// Before the lists: a #tag filter asks it which tags exist (searchEnv).
 	m.refreshUsageRecency(all)
 
@@ -184,14 +186,15 @@ func (m *model) refreshCaches() {
 }
 
 // searchEnv is what the search reads from the caches: which tags exist
-// (tagLastUsed holds every tag any task carries) and which tasks are blocked.
-// Both are built before the lists in refreshCaches, and a keystroke's
+// (tagLastUsed holds every tag any task carries), which tasks are blocked and
+// which need the person. All are built before the lists in refreshCaches, and a keystroke's
 // refreshFilteredCaches finds them warm.
 func (m *model) searchEnv() filterEnv {
-	tags, blocked := m.cache.tagLastUsed, m.cache.blockedSet
+	tags, blocked, mine := m.cache.tagLastUsed, m.cache.blockedSet, m.cache.mineSet
 	return filterEnv{
 		tagExists: func(tag string) bool { _, ok := tags[tag]; return ok },
 		blocked:   func(id string) bool { return blocked[id] },
+		mine:      func(id string) bool { return mine[id] },
 	}
 }
 

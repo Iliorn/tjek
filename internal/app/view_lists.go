@@ -1091,14 +1091,18 @@ func (m *model) renderSubtaskLine(sub *todo.Todo, subIndex, subTotal int, cols l
 	// A subtask row draws none of the list's other columns, so its title
 	// runs on to the pane's edge rather than stopping at the title column.
 	titleW := m.termWidth - 8 - runeLen(cursorGap) - subtaskRowLeadW
+	mark := ""
 	if sub.IsTimerRunning() {
-		titleW -= 2
+		mark = "⧗ "
 	}
-	titleW = max(titleW, cols.titleW-subtaskIndentW, 10)
-	title := truncate(sub.Title, titleW)
-	if sub.IsTimerRunning() {
-		title = "⧗ " + title
+	// The row has no tag column to say it, and dim like its siblings it would
+	// not be found among them.
+	needsYou := sub.Status == todo.Pending && sub.Mine()
+	if needsYou {
+		mark += mineMark + " "
 	}
+	titleW = max(titleW-runeLen(mark), cols.titleW-subtaskIndentW, 10)
+	title := mark + truncate(sub.Title, titleW)
 	cursorStr := cursorGap
 	selected := flatIndex == cursor && active
 	check := "[ ]"
@@ -1120,8 +1124,15 @@ func (m *model) renderSubtaskLine(sub *todo.Todo, subIndex, subTotal int, cols l
 			fastCheckDone.render("✓") +
 			fastDim.render("] "+title) + "\n"
 	}
+	if needsYou {
+		return fastNormal.render(cursorStr+body) + "\n"
+	}
 	return fastDim.render(cursorStr+body) + "\n"
 }
+
+// mineMark is the glyph a task that needs the person carries in lists
+// (todo.TagMine).
+const mineMark = "★"
 
 // taskRowLabel splits a row's title cell into the three pieces fitTaskRowLabel
 // lays out: the prefix (answers "can I pick this up?" at the left edge), the
@@ -1154,6 +1165,9 @@ func (m *model) taskRowLabelIn(t *todo.Todo, d *groupDeps) (prefix, text, badges
 	// Someone (an agent, mostly) is on it: worth a cell before you pick it up.
 	if _, ok := claimFor(m.claims, t, m.frameTime); ok {
 		p.WriteString(claimMark + " ")
+	}
+	if t.Mine() {
+		p.WriteString(mineMark + " ")
 	}
 	// One arrow, not two: a task in the middle of a chain is both, and the
 	// half that decides whether you can start it is the one worth a cell.

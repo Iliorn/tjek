@@ -181,7 +181,8 @@ func cliClaim(args []string) int {
 
 // claimNext claims the first task `tjek top` would show that is ready (no
 // unfinished dependency, not waiting for its start date), unclaimed, without
-// a timer running (someone is on it), and matching where. Each candidate is
+// a timer running (someone is on it), not marked as one only the person can do
+// (todo.TagMine), and matching where. Each candidate is
 // tried with takeClaim, so a task another process claimed after the list was
 // read is passed over rather than shared. It returns nil when none was free.
 // A task holder already has is not taken again: an agent asking for its next
@@ -189,7 +190,7 @@ func cliClaim(args []string) int {
 func claimNext(todos []todo.Todo, where, holder string, ttl time.Duration, now time.Time, rk rank.Ranker) (*todo.Todo, claim, error) {
 	eligible := map[string]bool{}
 	for _, t := range filterTopLevel(todos, listFilterOpts{onlyReady: true, hideWaiting: true, where: where, now: now}) {
-		if !t.IsTimerRunning() {
+		if !t.IsTimerRunning() && !t.Mine() {
 			eligible[t.ID] = true
 		}
 	}

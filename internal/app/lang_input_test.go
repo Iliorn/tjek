@@ -34,7 +34,9 @@ func TestEveryKeywordResolvesInEveryLanguage(t *testing.T) {
 		withLang(t, l, func() {
 			for _, word := range inputKeywords {
 				local := strings.ToLower(tr(word))
-				if local == word {
+				// An entry spelled as in English ("mine" in Danish) is a
+				// translation too.
+				if _, ok := translations[l][word]; !ok {
 					t.Errorf("%s: %q has no translation, so it cannot be typed in that language", l, word)
 					continue
 				}

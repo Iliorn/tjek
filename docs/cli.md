@@ -58,10 +58,12 @@ tjek help
 
 `--where` takes a filter in the app's [`/` grammar](guide.md#filtering):
 tags, projects, `p:`, `due:`, the words `overdue`, `waiting`, `blocked`,
-`ready` and `active`, `-` for not, commas and `or` for either. `tjek list
---where` shows what it matches, and `tjek edit --where` and `tjek done
+`ready`, `active` and `mine`, `-` for not, commas and `or` for either.
+`tjek list --where` shows what it matches, and `tjek edit --where` and `tjek done
 --where` change exactly those tasks: the pending top-level ones, leaving out
-those waiting for a later start date unless the filter says `waiting`.
+those waiting for a later start date unless the filter says `waiting`. Here
+`mine` goes by a task's own `#me`, not one on a step inside it, so `done` never
+closes a whole task for one of its steps.
 
 When more than one task matches, the command lists them and asks first; `-y`
 answers yes. Without a terminal to ask on, as in a script, it refuses unless
@@ -125,8 +127,12 @@ their own name. `--as NAME`, or `TJEK_AUTHOR`, picks a name outright.
   remembered for a week.
 - **One agent wins.** `claim` checks the task is free and takes it in one
   step, so two agents claiming at once cannot both get it. `--next` passes
-  over tasks that are claimed, blocked, waiting for a later start date or
-  have a timer running, and `--where` narrows it (`--where '#work'`).
+  over tasks that are claimed, blocked, waiting for a later start date, have
+  a timer running or need you (`#me`), and `--where` narrows it
+  (`--where '#work'`).
+- **`#me` hands a task to you.** An agent tags what only you can do, and says
+  in a comment what it needs: `tjek edit 3f2a --add-tag=me`. `m` in the app
+  shows [what needs you](guide.md#what-needs-you).
 - **Exit code 3** means nothing was claimed: the task is someone else's, or
   `--next` found no free task. It is not an error; pick another or wait.
 - **A claim runs out** after `--ttl` (30 minutes by default), so an agent

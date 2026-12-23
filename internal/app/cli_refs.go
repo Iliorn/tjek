@@ -281,17 +281,23 @@ func buildBlockedSet(todos []todo.Todo) map[string]bool {
 }
 
 // cliFilterEnv is the app's searchEnv for the CLI, which has no caches: the
-// tags the loaded tasks carry, and the blocked set.
+// tags the loaded tasks carry, and the blocked set. "mine" is narrower here: a
+// task's own mark only, not one on a subtask, since `done --where` closes what
+// the filter matches, and must not close a task for one step inside it.
 func cliFilterEnv(todos []todo.Todo, blocked map[string]bool) filterEnv {
-	tags := map[string]bool{}
+	tags, mine := map[string]bool{}, map[string]bool{}
 	for i := range todos {
 		for _, tag := range todos[i].Tags {
 			tags[tag] = true
+		}
+		if todos[i].Mine() {
+			mine[todos[i].ID] = true
 		}
 	}
 	return filterEnv{
 		tagExists: func(tag string) bool { return tags[tag] },
 		blocked:   func(id string) bool { return blocked[id] },
+		mine:      func(id string) bool { return mine[id] },
 	}
 }
 

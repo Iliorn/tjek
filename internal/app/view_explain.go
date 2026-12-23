@@ -45,11 +45,11 @@ func trSeqReason(f rank.Factor) string {
 	case rank.ReasonMomentumTask:
 		return tr("you worked on this task in the last 48h")
 	case rank.ReasonMomentumProj:
-		return fmt.Sprintf(tr("project @%s saw activity in the last 48h"), f.Word)
+		return fmt.Sprintf(tr("you worked in project @%s in the last 48h"), f.Word)
 	case rank.ReasonMomentumTag:
-		return fmt.Sprintf(tr("tag #%s saw activity in the last 48h"), f.Word)
+		return fmt.Sprintf(tr("you worked on tag #%s in the last 48h"), f.Word)
 	case rank.ReasonMomentumCold:
-		return tr("nothing here was touched in the last 48h")
+		return tr("you have not worked on this in the last 48h")
 	case rank.ReasonSize:
 		return fmt.Sprintf(tr("size is %s"), tr(f.Word))
 	case rank.ReasonAgeDays:

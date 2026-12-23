@@ -31,6 +31,8 @@ type filterEnv struct {
 	tagExists func(tag string) bool
 	// blocked reports whether a task waits on an unfinished dependency.
 	blocked func(id string) bool
+	// mine reports whether a task needs the person (todo.MineSet).
+	mine func(id string) bool
 }
 
 // filterKind is what a term tests, for the preview's chips.
@@ -122,7 +124,8 @@ func compileFilter(search string, env filterEnv) func(todo.Todo) (match, asksWai
 // Taskwarrior. It reuses the quick-add vocabulary:
 //
 //   - #tag, @project, p:high, due:<date (comparison "<", ">", "<=", ">=" or an
-//     exact day), and the words overdue, waiting, blocked, ready and active;
+//     exact day), and the words overdue, waiting, blocked, ready, active and
+//     mine;
 //   - a comma lists alternatives inside one term: #bug,urgent, @work,home,
 //     p:high,medium;
 //   - a leading - or ! negates a term: -#work, !overdue, -milk;
@@ -285,6 +288,8 @@ func parseFilterTerm(tok string, env filterEnv) (filterTerm, bool) {
 		}
 	case "active":
 		match = func(t todo.Todo) bool { return t.RunningEntry() != nil }
+	case "mine":
+		match = func(t todo.Todo) bool { return env.mine != nil && env.mine(t.ID) }
 	default:
 		return filterTerm{}, false
 	}

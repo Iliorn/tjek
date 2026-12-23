@@ -139,6 +139,7 @@ before history existed start with none.
 | `x` / `del` | Delete |
 | `n` | Edit the description in `$EDITOR` |
 | `f` | Focus mode (today + overdue) |
+| `m` | Only [what needs you](#what-needs-you): tasks tagged `#me` |
 | `F` | Contexts: switch to or save a filter that stays on |
 | `h` | Toggle history |
 | `s` | Cycle sort: Sequence, then each column shown (Settings → Columns) |
@@ -278,10 +279,11 @@ grcrs                           # finds "Buy groceries"
 Supported: `#tag`, `@project`, `p:high/medium/low`, `due:<date`,
 `due:>date`, `due:date` (`<=` and `>=` too), and the words `overdue`,
 `waiting` (put away until a later start date), `blocked` (waiting on another
-task), `ready` (you can start it now) and `active` (its timer is running). A
-`#` on its own shows every tagged task, and an `@` every task in a project.
-Anything else matches the title loosely (every letter in order, so `dply`
-finds "Deploy release") or the description as plain text.
+task), `ready` (you can start it now), `active` (its timer is running) and
+`mine` ([needs you](#what-needs-you)). A `#` on its own shows every tagged
+task, and an `@` every task in a project. Anything else matches the title
+loosely (every letter in order, so `dply` finds "Deploy release") or the
+description as plain text.
 
 - **Tags match exactly** once you have typed a whole tag: `#work` finds
   `#work`, not `#homework` or `#workshop`. Until then `#wo` finds every tag
@@ -292,6 +294,18 @@ finds "Deploy release") or the description as plain text.
 - **`or` splits the filter**: `#bug overdue or p:high` is overdue bugs, or
   anything high priority. Words beside each other must all hold, and `or`
   joins those groups, as in Taskwarrior.
+
+### What needs you
+
+Tag a task `#me` when only you can do it: a decision, a password, something
+away from the computer. `m` on the Tasks tab then shows just those, and `m`
+again (or `esc`) brings the list back. A task with such a step among its open
+subtasks is shown too, unfolded, and `★` marks the ones that need you. `mine` is the same
+filter as a word, to combine with others: `mine @work`, `-mine`.
+
+It is an ordinary tag, so it syncs and shows like any other. Its use is with
+[coding agents](cli.md#agents-working-from-one-list): an agent hands you a task
+by tagging it, and `tjek claim --next` never gives an agent one that has it.
 
 ### Contexts
 

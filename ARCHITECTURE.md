@@ -541,6 +541,12 @@ Rules:
   opens the file `mode=ro`, a pending migration is refused
   (`errStoreNeedsMigration`), and every command not in `cliReads` is refused.
   `doctor` always opens read-only and unmigrated (`openStoreFileAt`).
+- **What needs the person is a tag** (`todo.TagMine`, `#me`), not a field, so
+  it syncs with older devices and needs no migration. `todo.MineSet` adds the
+  tasks with such a step open inside them and backs the filter word `mine`
+  (`cache.mineSet`), which `m` toggles; the CLI's `--where mine` goes by the
+  task's own tag (`cliFilterEnv`), since `done --where` closes what it
+  matches. `claimNext` passes such tasks over.
 - **Claims are beside the task, not on it** (claims.go, migration 017). A
   claim (`tjek claim`) is a row in `claims`: holder and expiry in Unix ms. It
   is not a `todo.Todo` field, so it never syncs, exports or enters history,
